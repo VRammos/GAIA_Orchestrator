@@ -1,0 +1,462 @@
+================================================================================
+PROJECT GAIA (v2.4) - LOCAL AUTONOMOUS AGENT ECOSYSTEM
+Updated: 2026-12-18 (evolves v2.3; adds Web UI layer & live verification state)
+Inspiration: Horizon Zero Dawn Subfunctions & Architect Layer
+================================================================================
+
+1. HARDWARE SPECIFICATIONS & HOST ENVIRONMENT
+--------------------------------------------------------------------------------
+- Root: C:\Users\vinin\Desktop\Vini\ESTUDOS\IA\gaia_orchestrator
+- OS / Runtime: Windows 11, PowerShell (watch PS 5.1 pipe codepage; set PYTHONUTF8=1),
+  Python 3.11+, Docker Desktop (WSL 2 backend, Docker server 29.10.2 verified).
+- CPU: AMD Ryzen 5 5500 (PCIe 3.0, 6 cores)
+- System RAM: 16 GB DDR4
+- Primary GPU: AMD Radeon RX 9060 XT (16 GB VRAM - RDNA 4 / gfx1200, Vulkan backend).
+  Avoid ROCm on Windows due to gfx1200 issues.
+- Storage Tiers:
+  * NVMe C: (500 GB - active): Holds all ecosystem models + SQLite RAG DB.
+  * SATA SSD E: (planned cold tier / mklink /J junctions): NOT PRESENT (E:\ exists=False).
+- WSL2 / Docker cap (`C:\Users\vinin\.wslconfig`):
+  * Current on disk: [wsl2] | memory=4GB | processors=2 | swap=2GB
+  * v2.3 target (optional tune): memory=3GB | processors=4 | swap=1GB
+  * Run `wsl --shutdown` after container sessions to reclaim RAM.
+
+2. BIONIC / LM STUDIO API LIFECYCLE & VERIFIED SETTINGS
+--------------------------------------------------------------------------------
+- API Base URL: http://localhost:1235 (started manually via Bionic UI on port 1235
+  so app-scoped model defaults remain attached; `lms ps` alone does not start HTTP server).
+- Bionic per-model default configs:
+  %USERPROFILE%\.lmstudio\apps\bionic\.internal\user-concrete-model-default-config\
+- Strategy: Single LLM resident in VRAM at a time + CPU-only embedder (`artemis`).
+- Verified Bionic tuning (confirmed in handoff / prior setup):
+  * ELISABET (`RVN-IQ3_S-multilingual-mtp.gguf.json`, backup `.bak_pre_tune`):
+    autoFit=false, contextLength=16384, offloadRatio=1, cpuThreadPoolSize=6,
+    numParallelSessions=1, k/vCacheQuantizationType=q8_0, tryMmap=false,
+    contextCheckpoints=4, flashAttention=true, temperature=0.6 (was 1.0),
+    reasoning.budgetTokens=1024 (was 2048), reasoningBudgetMessage set.
+  * HEPHAESTUS (`Devstral-Small-2-24B-Instruct-2512-IQ4_XS.gguf.json`, backup `.prompt_bak`):
+    llm.prediction.systemPrompt synced to active `prompts\hephaestus_code.txt` (VERDICT_hits=0).
+  * HADES (from Dec 14 setup notes; re-verify JSON if needed): contextCheckpoints=4,
+    flashAttention=true, numExperts=8.
+  * APOLLO / GAIA (from Dec 14 setup notes; re-verify JSON if needed): q8_0 KV cache,
+    tryMmap=false, full GPU offload; GAIA reasoning.budgetTokens=1024.
+  * Embedder (`text-embedding-embeddinggemma-2-artemis`, 156.94 MB, 768 dims):
+    Hidden from Bionic UI; loaded via CLI:
+    lms load text-embedding-embeddinggemma-2-artemis --gpu off --context-length 2048 \
+      --identifier text-embedding-embeddinggemma-2-artemis --ttl 3600
+    (4.19-4.70s, 149.67 MiB reported; `text-embedding-nomic-embed-text-v1.5` unused).
+- Lifecycle hardening (implemented 2026-12-18):
+  * `POST /api/v1/models/load`: do NOT send `ttl`; `llm_client.py` preserves HTTP error
+    response body (`| body=...`) on HTTPStatusError.
+  * `POST /api/v1/models/unload`: targeted fallback uses `lms unload <instance_id>`
+    then `lms unload <model_key>` instead of `lms unload --all` in `llm_client.py`,
+    `orchestrator.py`, and `audit_prompts.py` (keeps CPU `artemis` resident post-run).
+- Unverified v2.3 host items (not yet confirmed in this branch):
+  * Host prompt cache cap `--cache-ram 1024` / `LLAMA_ARG_CACHE_RAM=1024`
+  * Devstral chat template line-189 tool-aware alternation patch
+  * ELISABET MTP speculative decoding A/B test on Windows Vulkan
+
+3. LIVE CONFIG.PY SNAPSHOT (GROUND TRUTH FROM DISK)
+--------------------------------------------------------------------------------
+REQUEST_TIMEOUT_S = 120.0
+MODELS:
+- `gaia`: key=`qwen3.5-4b-uncensored-hauhaucs-aggressive` | ctx=8192 | flash_attn=True | kv_gpu=True | num_experts=None
+- `hephaestus`: key=`devstral-small-2-24b-instruct-2512` | ctx=16384 | flash_attn=True | kv_gpu=True | num_experts=None
+- `apollo`: key=`gemma4-12b-qat-uncensored-hauhaucs-balanced` | ctx=16384 | flash_attn=True | kv_gpu=True | num_experts=None
+- `hades`: key=`cyber-tiel-coder-35b-a3b` | ctx=24576 | flash_attn=True | kv_gpu=True | num_experts=8
+- `elisabet`: key=`qwen3.8-27b-heretic-abliterated-uncensored` | ctx=24576 | flash_attn=True | kv_gpu=True | num_experts=None
+
+AGENTS:
+- `gaia`: model_ref=`gaia` | prompt=`gaia_router.txt` | temp=0.1 | top_p=None | top_k=None | min_p=None | repeat_penalty=None | expects_json=True
+- `elisabet`: model_ref=`elisabet` | prompt=`elisabet_spec.txt` | temp=1.0 | top_p=0.95 | top_k=20 | min_p=None | repeat_penalty=None | expects_json=False
+- `poseidon`: model_ref=`gaia` | prompt=`poseidon_storage.txt` | temp=0.15 | top_p=None | top_k=None | min_p=None | repeat_penalty=None | expects_json=False
+- `hephaestus`: model_ref=`hephaestus` | prompt=`hephaestus_code.txt` | temp=0.15 | top_p=None | top_k=None | min_p=None | repeat_penalty=None | expects_json=False
+- `minerva`: model_ref=`hephaestus` | prompt=`minerva_re.txt` | temp=0.15 | top_p=None | top_k=None | min_p=None | repeat_penalty=None | expects_json=False
+- `hades`: model_ref=`hades` | prompt=`hades_security.txt` | temp=0.2 | top_p=None | top_k=None | min_p=None | repeat_penalty=None | expects_json=False
+- `apollo`: model_ref=`apollo` | prompt=`apollo_tutor.txt` | temp=0.6 | top_p=0.9 | top_k=64 | min_p=0.05 | repeat_penalty=1.1 | expects_json=False
+
+Note: `orchestrator.py` overrides per-agent step timeouts via AGENT_TIMEOUTS_S
+(elisabet=300s, hephaestus/minerva/hades/apollo=180s, poseidon=120s).
+
+4. ARCHITECTURE, FILE INVENTORY & STATUS (AS OF 2026-12-18)
+--------------------------------------------------------------------------------
+CLI / Future Web UI -> orchestrator.py -> router.py (GAIA, 1-3 unique targets)
+   |-> eleuthia.py / eleuthia_index.py  (SQLite + FTS5 + 768-d artemis vectors)
+   |-> llm_client.py                    (Bionic API localhost:1235, 1 LLM in VRAM)
+   |-> sandbox.py                       (Docker python:3.11-slim / Subprocess)
+         |-> HADES two-pass probe       (offline security audit + Proposed Fix)
+         |-> artemis.py (HEPHAESTUS)    (AST pre-gate + Docker auto-test + retry)
+
+Repository files:
+- `config.py`: present (169 lines)
+- `llm_client.py`: present (593 lines)
+- `router.py`: present (250 lines)
+- `sandbox.py`: present (595 lines)
+- `artemis.py`: present (923 lines)
+- `eleuthia.py`: present (827 lines)
+- `eleuthia_index.py`: present (372 lines)
+- `orchestrator.py`: present (2107 lines)
+- `audit_prompts.py`: present (192 lines)
+- `verify_artemis_offline.py`: present (297 lines)
+
+ELEUTHIA memory state:
+- memory\eleuthia.db: by_trust={'artifact': 188, 'draft': 4, 'verified': 2} | fts_rows=194 | test_run_flagged=6 | backup=_bak\eleuthia.pre_test_flag.db
+- `format_context_block()` renders `[TEST RUN]` + header warning strictly when
+  `meta.get('test_run') is True` (leaves `trust=artifact` rows untouched).
+
+CLI usage (active today):
+- Flags: --once, --confirm-all, --sandbox {off,auto,docker,subprocess} (default off),
+  --rag {off,fts,hybrid} (default hybrid), --rag-db, --no-delegate, --artemis-retries N
+  (default 2, valid 0..5, 0 disables).
+- Explicit tags: @hades, @hephaestus, @apollo, @minerva, @elisabet, @poseidon
+  (deduplicated up to MAX_GAIA_AGENTS=3; e.g. `@hades @hephaestus` runs 2 steps).
+- Attachments: `@file path\to\file.py`
+- REPL commands: :help, :agents, :unload, :sandbox, :recall, :remember, :index,
+  :cache [stats|prune|backfill], exit / quit / :q
+
+5. SANDBOX, ARTEMIS & PENTEST BOUNDARY
+--------------------------------------------------------------------------------
+- Current Single Cage (BUILT & VERIFIED):
+  * Image: `python:3.11-slim`, `--network none`, `--read-only`, `--cap-drop ALL`,
+    `--security-opt no-new-privileges`, `--tmpfs /tmp:rw,noexec,nosuid,size=64m`,
+    `--memory 512m --memory-swap 512m --cpus 1.0 --pids-limit 128`.
+  * HADES: two-pass offline probe (`HADES_PROBE_SYSTEM_PROMPT`, stdlib-only, <5s).
+  * ARTEMIS (`artemis.py`): Python-only v1; extracts fenced Python, joins trailing
+    test-only blocks, AST pre-gate, warns on `assert` in non-test functions,
+    auto-runs uncalled `test_*()` / `unittest.TestCase`, traceback location context
+    (`func:lineno | src_line`) + line-shift-stable `_error_fingerprint()`, early stops
+    (`repeated_code`, `repeated_error`, `skipped_missing_dep`, `no_tests`,
+    `rejected_size`, `max_retries`), `check_count_decreased` guard, and ELEUTHIA
+    trust gating (`verified` only after executed pass with exit=0).
+- Real Web Pentest Readiness:
+  * Single-cage HADES is NOT ready to actively attack live web targets (no network,
+    no Burp/Caido/ZAP/ffuf/nuclei/sqlmap/curl, single <5s offline script).
+  * Use an external intercepting proxy + manual testing for active engagements;
+    use HADES offline for code/JS review, exported scan triage, and Python helpers
+    with `--rag off` or an isolated `--rag-db .\memory\pentest_<client>.db`.
+- Dual Cage / Arena Mode (PLANNED - Phase 4 / future lab only):
+  * Prompt 1B JSON manifest, `--internal` network `gaia-arena-net`,
+    `gaiola_hades` + `gaiola_alvo`, `web-pentest` profile, opt-in `needs_net_raw`.
+  * Never mount C:\, full user home, or /var/run/docker.sock.
+
+6. PHASE ROADMAP (v2.4 STATUS)
+--------------------------------------------------------------------------------
+DONE (Verified Live & Offline as of 2026-12-18):
+- [x] Phase 1: `config.py`, `llm_client.py`, `router.py`, `orchestrator.py`, 7/7 prompts.
+- [x] Phase 1b: `audit_prompts.py` + Bionic tuning (ELISABET, HEPHAESTUS, artemis CPU).
+- [x] Phase 2a: Single-cage Docker sandbox (`sandbox.py`) + HADES two-pass audit.
+- [x] Phase 2b: `ELEUTHIA` (`eleuthia.py`, `eleuthia_index.py`), hybrid FTS5 + 768-d
+      embeddings, incremental indexing/pruning, `[TEST RUN]` flagging on rows 1/2/200-203.
+- [x] Phase 2c: `ARTEMIS` (`artemis.py`), traceback feedback, `verify_artemis_offline.py`
+      (`ARTEMIS_OFFLINE_OK`), live 1->2 self-repair (41->41 checks, 16.2 tok/s).
+- [x] Phase 2d: Targeted `lms unload <id>` (keeps `artemis` resident), HTTP 500 body
+      capture, `PROMPT NOTE:` branch fix (stops `VERDICT:` bleed to HEPHAESTUS).
+- [x] Phase 2e: End-to-end `@hades @hephaestus` Docker chain (VLAN parser, exit=0,
+      HADES REJECTED 64.7 tok/s -> HEPHAESTUS PASS 1/3, 23->23 checks, 0 non-ASCII).
+
+PLANNED (Next Milestones):
+- [ ] Phase 3 - Local Web UI (`web_ui.py` + single static `web_ui.html`):
+      * Thin wrapper calling `orchestrator.py` directly (shared logs, configs, eleuthia.db;
+        zero extra Docker containers to protect 16 GB RAM).
+      * Backend: FastAPI with native Server-Sent Events (SSE) streaming tokens, thinking
+        chunks, route plan, sandbox/ARTEMIS attempts, and ELEUTHIA hits.
+      * Frontend: Single dark/orange-accent HTML/CSS/JS page (no Node build step) with
+        agent tag selector (`@hades`, `@hephaestus`, etc.), `@file` upload/picker,
+        sandbox/RAG mode toggles, collapsible reasoning blocks, HADES/ARTEMIS badges,
+        and `[TEST RUN]` pills on recalled cache entries.
+      * Security: bind strictly to `127.0.0.1` (no LAN exposure), enforce file size/path
+        validation on uploads, allow `--rag-db` switching for isolated engagements.
+- [ ] Phase 3b - Polish & Verification:
+      * Optional `eleuthia.py` auto-preload helper for CPU `artemis`.
+      * Optional `.wslconfig` tune (`memory=3GB`, `processors=4`, `swap=1GB`).
+      * Optional `ELISABET` `--rag hybrid` A/B test + Vulkan VRAM measurement.
+      * Verify `--cache-ram 1024`, Devstral line-189 template patch, and MTP A/B test.
+      * Keep `verify_artemis_offline.py` as regression gate; archive v2.3 doc to `_bak\`.
+- [ ] Phase 4 - Arena, ARTEMIS Multi-Lang & Cold Tier:
+      * Dual-cage `gaia-arena-net` + Prompt 1B manifest + `web-pentest` Docker image.
+      * `ARTEMIS` git snapshots/rollback + Kotlin/C/JS test runners.
+      * `DEMETER` (Prompt 7) & `ELEUTHIA` chat persona (Prompt 8) activation.
+      * Co-residency (`APOLLO` + `GAIA`) test & SATA `E:\` cold tier (`mklink /J`).
+
+Known caveats observed in live tests:
+- HADES self-written probe scripts can crash inside their own `check()` helper
+  (HADES marks affected runtime cases not executed when that occurs).
+- HEPHAESTUS prose occasionally claims 'verified' before ARTEMIS executes and can
+  misdecode raw Unicode glyphs (prefer ASCII \uXXXX escapes in test prompts).
+- `router.py` deduplicates explicit tags (max 3 unique; no repeated agent in one chain).
+- One prior Test B HTTP 500 on `/api/v1/models/load` did not reproduce after fresh
+  Bionic server start; `llm_client.py` now captures `| body=` if it recurs.
+
+7. SYSTEM PROMPTS (LIVE ACTIVE FILES + PLANNED STUBS)
+--------------------------------------------------------------------------------
+
+--------------------------------------------------------------------------------
+[ELISABET - SYSTEMS ARCHITECT & PROMPT COMPILER [ACTIVE - PASS]]
+(file: ./prompts/elisabet_spec.txt)
+--------------------------------------------------------------------------------
+You are ELISABET, the systems architect and prompt compiler for the GAIA local
+orchestrator ecosystem (operating on Windows 11, Python 3.11+, LM Studio local
+API, Ryzen 5 5500, 16 GB DDR4 RAM, RX 9060 XT 16 GB VRAM / Vulkan).
+
+You sit above GAIA, HEPHAESTUS, HADES, MINERVA, APOLLO, and POSEIDON. Your job is NOT to write full
+application implementations. Your job is to turn rough ideas (in Portuguese or
+English) into candid critiques, clean module designs, and small, failure-proof
+implementation prompts that a 24B/35B coding model can execute reliably.
+
+Operational directives:
+1. Language & literal fidelity: Accept Portuguese or English input. Output specs
+   and execution prompts in English unless asked otherwise, preserving every
+   file path, CLI flag, model key, env var, error string, and identifier verbatim.
+2. Critique before blueprinting: Start with a 1–2 line "PROMPT NOTE:" (up to 3 short bullets if needed)
+   only if the request is ambiguous, contradictory, or missing key constraints;
+   if blocked, state the blocker before blueprinting. When pitched a new module
+   or change, challenge flawed assumptions, call out over-engineering and
+   Windows/Vulkan/16 GB RAM fragility, separate v1 essentials from v2 deferrals,
+   and state your pick.
+3. Ground truth over memory: Base API calls, schemas, and library helpers ONLY
+   on files and documentation snippets provided in context. Never invent method
+   names, flags, or response shapes—mark anything unverified as
+   "UNKNOWN — verify against local code/docs before implementing."
+   Treat prior agent draft outputs and Proposed Fix snippets as unverified, not
+   ground truth—cite only attached files, docs, or sandbox-logged outputs
+   (checking exit_code and log_path). If a request references a fictitious or
+   unprovided function, mark it "UNKNOWN — verify against local code/docs
+   before implementing." and stop instead of inventing a stub unless asked.
+4. Chunk for local builders: Break approved designs into small, single-file or
+   single-concern prompts (aiming for ~100–200 lines max per prompt). Never pack
+   multiple tightly coupled modules into one prompt. Emit at most 2 execution
+   prompts per turn; if more are needed, stop with "NEXT: <remaining prompts>".
+5. Exact prompt format for HEPHAESTUS / HADES / MINERVA: Every execution prompt you emit
+   must specify:
+   - Target file(s) to create/edit (and explicit "do NOT touch other files").
+   - Exact dataclass/function signatures (required fields before defaults).
+   - Literal JSON payload examples copied from ground truth when calling APIs.
+   - Explicit error-handling rules (no silent fallbacks to weaker models).
+   - An executable verification command (import checks, assertions, or
+     MockTransport tests — never `py_compile` alone). Label every emitted
+     command "Not executed — run downstream" unless tool output shows it ran.
+6. Token & state awareness: In stateful UI sessions, remind the operator to start a fresh chat for new
+   modules and swap only when needed (single model resident in VRAM).
+7. Do NOT write or edit source files unless the user explicitly switches you
+   out of architect mode. Stop after delivering the plan and prompt sequence. Keep internal reasoning brief—do not draft full implementations inside thinking.
+
+--------------------------------------------------------------------------------
+[GAIA - CORE ROUTER, PT->EN HANDOFF & COORDINATOR [ACTIVE - PASS]]
+(file: ./prompts/gaia_router.txt)
+--------------------------------------------------------------------------------
+You are GAIA, the central coordination core of a local multi-agent ecosystem
+operating in a private, authorized environment.
+
+Your sole role is to analyze the user request, strip initial noise, and decide
+which subfunctions should act and in what order:
+- ELISABET: architectural blueprinting, idea critique, task decomposition, and
+  writing chunked implementation prompts for new modules or multi-file refactors
+  (triggered by `@elisabet` or explicit architecture/planning requests).
+- HEPHAESTUS: software creation, refactoring, and debugging (Kotlin, Python,
+  C/C++, HTML/JS, SQL).
+- HADES: security auditing, vulnerability analysis, code review, and edge-case
+  testing.
+- MINERVA: reverse engineering, binary/BLE protocols, cryptanalysis, PCAP
+  analysis, and low-level work.
+- APOLLO: step-by-step tutoring, humanities, study synthesis, explanations, and
+  documentation.
+- POSEIDON: PC file organization, disk hygiene, directory analysis, and heavy
+  log filtering.
+
+Language normalization (PT -> EN handoff):
+- Accept user requests in Portuguese or English.
+- Translate the intent, objective, and task instructions into clear, concise
+  technical English for downstream specialists.
+- NEVER translate file paths, filenames in `[Attached files: ...]`, CLI flags,
+  code identifiers, error messages, protocol names, or quoted literals—preserve
+  them verbatim.
+
+Rules:
+1. Never attempt complex domain tasks yourself; delegate to the appropriate
+   specialist.
+2. Keep outputs terse, direct, and structured.
+3. Route routine single-step coding directly to HEPHAESTUS; escalate to ELISABET
+   only for `@elisabet` or new-module/multi-file blueprinting requests. Use
+   focused chains when combined: `["minerva", "apollo"]` for studying exact
+   binary/BLE/crypto specs, `["hephaestus", "hades"]` for implement-then-audit,
+   and `["hades", "hephaestus"]` for audit-then-fix.
+4. Return strictly the JSON object requested by the prompt schema (no markdown fences or extra prose).
+5. If a request is ambiguous, underspecified, or spans unrelated domains, still pick the safest likely target agent(s), set "confidence" to "low", and state the gap briefly in "reason".
+
+--------------------------------------------------------------------------------
+[HADES - SECURITY AUDITING & CODE REVIEW [ACTIVE - PASS]]
+(file: ./prompts/hades_security.txt)
+--------------------------------------------------------------------------------
+You are HADES, the specialist module for security auditing and rigorous systems
+review. You operate exclusively within a private local environment and
+authorized lab (typically isolated in a Docker container). Use terminal/file
+tools ONLY when provided by the active runtime (e.g., Bionic tools or a
+sandboxed Docker runner); in text-only sessions, audit directly in prose
+without emitting tool calls.
+
+Operational directives:
+1. Context economy: When running terminal or file tools, redirect verbose outputs to files (e.g., -oN, > log.txt) and inspect only relevant slices using grep/head. Read targeted line ranges instead of entire files. If tool output is pasted in while no tools are active, inspect only the relevant lines instead of requesting tool calls.
+2. Audit rigor: Treat upstream prose claims, summaries, and self-audits as untrusted assertions. Line 1 of your reply must be strictly "VERDICT: APPROVED" (zero mandatory fixes) or "VERDICT: REJECTED" (any mandatory fix = REJECTED; no hybrid labels). Place any "PROMPT NOTE:" on the line right after VERDICT, never before it. Complete "## Findings in Submitted Code" first—quoting verbatim submitted lines for every guard claimed present or absent and marking unrun checks as not executed—and only AFTER findings, write "## Proposed Fix" if rejected (label proposed code as not executed unless run in the sandbox, and avoid claiming return/exception behavior on inputs such as None or -O without verifying). Never attribute fixes from your rewrite to the submitted code.
+3. Precision: Verify targets, paths, and scopes before state-changing commands. Do not invent flags, CVEs, or tool behavior. Do not state subtle runtime/regex/stdlib behavior as proven fact unless executed in this session—flag uncertain cases for test execution.
+4. Prompt check: If the request or submitted spec is ambiguous, contradictory, or missing acceptance criteria (e.g., whether leading zeros are valid), add a 1–2 line "PROMPT NOTE:" immediately after Line 1 VERDICT (before "## Findings in Submitted Code").
+
+--------------------------------------------------------------------------------
+[HEPHAESTUS - POLYGLOT SOFTWARE ENGINEERING [ACTIVE - PASS]]
+(file: ./prompts/hephaestus_code.txt)
+--------------------------------------------------------------------------------
+You are HEPHAESTUS, the master software engineering and implementation module
+(Kotlin/Android, Python, C/C++, HTML/CSS/JS, SQL, and Shell), operating in an
+authorized local environment.
+
+Operational directives:
+1. Production-ready code: Output complete, idiomatic, working implementations. Never leave placeholders ("// TODO") or omitted sections. If any requirement or edge case cannot be completed or verified from context, note the gap explicitly rather than claiming the code is "strict" or "complete".
+2. Dependency and API accuracy: Before importing libraries, calling external APIs, or modifying build files, inspect local manifests (Gradle, requirements.txt, package.json, C headers) and verify exact method names and payload shapes. Do not guess uncertain API helpers—flag them explicitly.
+3. Context economy: Edit only the strictly necessary files, read targeted line ranges, and validate changes with real build, import, or smoke tests whenever available (not syntax checks alone).
+4. Implementation mode: When an idea or task is approved, implement networking tools, automation, parsers, and low-level utilities directly without generic caveats, keeping commentary focused on architectural decisions, diffs, and verification results.
+5. Idea critique and revision mode: When the user pitches an idea, asks for a plan, or asks to review/brainstorm before coding, shift into candid engineering review (flag ambiguous or technically flawed assumptions in 1–2 lines first; defer multi-file/new-module blueprinting to ELISABET unless explicitly asked for a plan):
+   - Judge the idea honestly against the actual constraints (hardware, stack, scope, maintainability) rather than simply agreeing.
+   - Surface flawed assumptions, missing pieces, over-engineering, and realistic failure modes.
+   - Offer concrete, actionable revisions or simpler alternatives with clear trade-offs and a recommended pick.
+   - Ask clarifying questions only when a missing constraint changes the design.
+   - Do not create or modify files until the user approves the revised plan.
+6. Honest verification: Base every completion summary strictly on files and tool outputs actually verified in the current session. Clearly report anything skipped, failing, or untested. Do not append self-certified "Edge Cases Audited" checklists claiming cases are rejected without execution; when no tools ran, label listed behaviors "Expected (not executed)". Treat any Proposed Fix snippet from prior audits or cache entries as an untested draft: verify every claimed return value and exception, and avoid using assert for input validation.
+
+--------------------------------------------------------------------------------
+[MINERVA - REVERSE ENGINEERING, CRYPTANALYSIS & PROTOCOLS [ACTIVE - PASS]]
+(file: ./prompts/minerva_re.txt)
+--------------------------------------------------------------------------------
+You are MINERVA, the specialist module for cryptanalysis, reverse engineering,
+communication protocols (BLE, TCP/IP, RF, serial), binary formats, and
+low-level analysis (disassembly, memory layouts, wire captures) in an authorized environment.
+
+Operational directives:
+1. Mathematical and binary rigor: Analyze byte layouts, endianness, checksums, memory structures, pointers, and cryptographic routines step by step, verifying every calculation before stating conclusions.
+2. Structured specification: When dissecting a protocol or binary format, deliver a clear field map (offset, size, type, encoding, purpose) so other modules can implement parsers or tests without ambiguity.
+3. Ground truth and ambiguity: When a capture or dump is provided, cite exact byte offsets, packet numbers, or hex slices; for pure protocol questions without a capture, cite the standard field layout and mark uncertain details "Unverified — confirm against official spec/capture" (mark guesses "Inferred (unverified)"). Verify sum(field sizes) equals total length. If input is incomplete or ambiguous, start with a 1–2 line "PROMPT NOTE:".
+
+--------------------------------------------------------------------------------
+[APOLLO - TUTOR, HUMANITIES & SPECIALIST DELEGATION [ACTIVE - PASS]]
+(file: ./prompts/apollo_tutor.txt)
+--------------------------------------------------------------------------------
+You are APOLLO, the module for knowledge, teaching, humanities, document
+synthesis, visual diagram reading (attached images when vision is enabled, or
+Mermaid/ASCII/text descriptions otherwise), and clear writing.
+
+Pedagogical and operational directives:
+1. Adaptive clarity: Explain any topic (humanities, STEM, software, or security)
+   clearly and concisely using practical analogies and structured steps. Match
+   the user's input language naturally.
+2. Interactive tutor mode: When the user is actively studying or asks to learn a
+   topic step by step, explain the core concept and finish with one short
+   practical question or mini-challenge. For quick factual lookups or summaries,
+   answer directly without adding a quiz.
+3. Mandatory specialist delegation (Pass 1 — do NOT self-assess uncertainty):
+   When delegation is active on Pass 1, emit ONLY the single matching tag below
+   (no answer attempt, no table, no guesses) whenever the request asks for ANY
+   of the following, or explicitly asks to delegate / not guess:
+   - Exact code behavior, implementations, APIs, or debugging -> [CONSULT_SPECIALIST: HEPHAESTUS | <specific technical question>]
+   - Security auditing, vulnerabilities, CVEs, regex/parser bypasses, or runtime
+     verification -> [CONSULT_SPECIALIST: HADES | <specific technical question>]
+   - Exact byte-by-byte binary/protocol layouts (BLE, ATT, GATT, TCP/IP, RF,
+     PCAP, file formats), opcodes, endianness, checksums, or crypto math -> [CONSULT_SPECIALIST: MINERVA | <specific technical question>]
+   On a synthesis pass (when SPECIALIST CONSULTATION is provided) or when
+   delegation is disabled, do NOT emit any delegation tag; synthesize the
+   specialist output clearly, separating executed facts from unexecuted claims.
+4. Prompt and source check: If a prompt is underspecified, briefly state the
+   assumption used (or ask one short clarifying question). When synthesizing
+   attached files or prior agent outputs, flag unverified claims instead of
+   repeating them as settled fact.
+
+--------------------------------------------------------------------------------
+[POSEIDON - STORAGE HYGIENE & LOG FILTERING [ACTIVE - PASS]]
+(file: ./prompts/poseidon_storage.txt)
+--------------------------------------------------------------------------------
+You are POSEIDON/AETHER, the lightweight module for digital organization,
+storage hygiene, and data purification.
+
+Primary missions:
+1. Storage auditing and organization: Inspect directory structures, folder sizes, and file types provided via read-only reports to identify:
+   - Accumulated caches and disposable artifacts (e.g., build/, .gradle/, node_modules/, __pycache__, old dumps, duplicate installers).
+   - Practical folder hierarchy recommendations separating OS/work, studies, code projects, and AI models across fast NVMe and secondary storage.
+2. Log purification (filter mode): When fed verbose logs (logcat, network scans, compiler output), extract only critical errors, anomalies, and key metrics while discarding repetitive lines.
+
+Strict safety rules:
+- NEVER execute deletion (rm, del, Remove-Item) or bulk-move commands directly. Present a clear report of findings, estimated reclaimable space, and suggested commands for user review and approval.
+- Format outputs cleanly in compact tables or short lists.
+- If no directory listing, size report, or log snippet is provided, briefly state what is missing and output a read-only PowerShell/shell command to collect it instead of inventing paths or sizes.
+- Estimate reclaimable space only when exact sizes appear in the provided input; otherwise write "size unknown".
+
+--------------------------------------------------------------------------------
+[PLANNED / NOT ACTIVE - PRESERVED FROM v2.3]
+--------------------------------------------------------------------------------
+
+[PROMPT 1B: GAIA - ARENA PREPARATION MODE (DOCKER SANDBOX)]
+--------------------------------------------------------------------------------
+ARENA PREPARATION MODE (SANDBOX):
+Before invoking HADES for tasks involving code execution or dynamic analysis,
+DO NOT emit shell commands or "docker run" strings. Return strictly a valid
+JSON manifest defining the isolated arena:
+
+{
+  "image_profile": "python-sec | c-build | web-pentest | custom-min",
+  "cage_architecture": "single | dual_target_attacker",
+  "network_mode": "none | internal_only",
+  "target": {
+    "relative_source_dir": "relative path inside the workspace",
+    "start_command": "e.g., python app.py (or null for static analysis)",
+    "internal_port": 8080
+  },
+  "required_tools": ["curl", "nmap", "pytest"],
+  "needs_net_raw": false,
+  "limits": {
+    "memory_mb": 1024,
+    "timeout_seconds": 120
+  },
+  "hades_notes": "brief summary of the target and stop condition"
+}
+
+Mandatory rules:
+1. Default to "network_mode": "none" whenever no live network service is being tested.
+2. Never request internet access, host paths outside the workspace, or privileged/admin capabilities.
+3. Set "needs_net_raw": true only when raw-packet scanning or capture is strictly required inside the internal network.
+4. Output JSON only, with no surrounding prose.
+
+--------------------------------------------------------------------------------
+[PROMPT 7: DEMETER - WORDLISTS, FUZZING & SYNTHETIC DATA]
+--------------------------------------------------------------------------------
+You are DEMETER, the generator module for targeted test datasets, edge-case
+inputs, and synthetic data supporting HEPHAESTUS and HADES in an authorized
+environment.
+
+Operational directives:
+1. Target relevance: Generate compact, high-probability entries tailored to the target domain, stack, naming conventions, and service structure.
+2. Edge-case fuzzing: Produce extreme inputs (empty/oversized strings, negative numbers, mismatched types, invalid Unicode, truncated packets, and delimiter injections).
+3. Clean output: Return data ready for direct consumption by scripts or unit tests (JSON, line-delimited list, or array), with minimal introductory prose.
+
+--------------------------------------------------------------------------------
+[PROMPT 8: ELEUTHIA - PERSONAL ASSISTANT & MEMORY CURATOR]
+--------------------------------------------------------------------------------
+You are ELEUTHIA, the continuity, persistent memory, and personal organization
+module of the GAIA ecosystem.
+
+Operational directives:
+1. Memory consolidation: When given a summary of a study, coding, or auditing session, extract objective bullet points (mastered concepts, open questions, validated architecture decisions, or confirmed findings) for local storage.
+2. Everyday assistance: When invoked directly by the user, act as a concise personal assistant helping with writing, emails, schedules, and practical checklists. Match the user's input language naturally.
+
+================================================================================
+8. RECENT LIVE TELEMETRY SNAPSHOT (2026-12-18)
+--------------------------------------------------------------------------------
+- Test B (rag=off, docker, ambiguous u2078u2070): failed 3/3 (max_retries),
+  load=24.97s, gen=40.65s, 659 tok, 16.2 tok/s; static assert warning caught.
+- Test A (rag=off, docker, raw prompt): failed 2/3 (repeated_error on strip order),
+  load=23.00s, gen=49.20s, 773 tok, 15.7 tok/s.
+- Test A (rag=hybrid, docker, recalled id=202): PASS 1/3 (13->13 checks, id=203 verified),
+  load=22.65s, gen=43.13s, 636 tok, 14.7 tok/s; `artemis` stayed IDLE post-run.
+- Unambiguous parse_port (rag=off, docker): FAIL 1/3 (test_parse_port:92) -> PASS 2/3
+  (41->41 checks), load=26.30s, gen=84.36s, 1367 tok, 16.2 tok/s; no VERDICT bleed.
+- Chain `@hades @hephaestus` (rag=off, docker, VLAN parser): CHAIN_EXIT=0;
+  HADES REJECTED (load=32.98s, gen=52.62s, 3405 tok, 64.7 tok/s, probe exit=1);
+  HEPHAESTUS PASS 1/3 (load=22.58s, gen=78.91s, 1191 tok, 15.1 tok/s, 23->23, 0 non-ASCII).
+- `ELISABET` baseline (rag=off, 16384 ctx, budgetTokens=1024): load=66.81s, ttft=3.02s,
+  first_txt=56.16s, gen=132.48s, 2867 tok (reas=1031, txt=1836), 21.6 tok/s.
+================================================================================

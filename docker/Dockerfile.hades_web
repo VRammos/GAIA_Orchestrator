@@ -1,0 +1,19 @@
+﻿FROM python:3.11-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        dnsutils \
+        jq \
+        openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir httpx beautifulsoup4 \
+    && useradd -u 10001 -M -d /tmp -s /bin/sh hades
+
+WORKDIR /workspace
+USER 10001:10001

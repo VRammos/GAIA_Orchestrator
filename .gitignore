@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------------------
+# Project GAIA - runtime artifacts that should NOT be committed
+# ---------------------------------------------------------------------------
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Local API token (never commit secrets)
+.env
+.env.local
+
+# Runtime state: logs, memory DB, sandbox output, backups
+logs/
+memory/*.db
+memory/*.db-shm
+memory/*.db-wal
+sandbox_runs/
+_bak/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

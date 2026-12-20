@@ -1,0 +1,1902 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project GAIA</title>
+<style>
+  :root {
+    --bg: #0e1014;
+    --panel: #151820;
+    --card: #1a1e28;
+    --card2: #202533;
+    --border: #2a3040;
+    --text: #eceef4;
+    --muted: #9aa3b2;
+    --orange: #f97316;
+    --orange-soft: rgba(249, 115, 22, 0.14);
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.14);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.16);
+    --blue: #38bdf8;
+    --blue-soft: rgba(56, 189, 248, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text);
+    display: flex; height: 100vh; overflow: hidden; font-size: 14px;
+  }
+  aside {
+    width: 310px; min-width: 280px; background: var(--panel);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    overflow-y: auto; padding: 14px; gap: 12px;
+  }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+  header {
+    padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--panel);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.4px; }
+  .brand small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .section {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 11px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px;
+    color: var(--orange); display: flex; justify-content: space-between; align-items: center;
+  }
+  label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  select, input[type="text"], input[type="number"], textarea {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 7px 9px; font-family: inherit; font-size: 13px; outline: none;
+  }
+  select:focus, input:focus, textarea:focus { border-color: var(--orange); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .chk { flex-direction: row; align-items: center; gap: 7px; color: var(--text); cursor: pointer; font-size: 12px; }
+  button {
+    background: var(--card2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--orange); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: var(--orange); color: #111; border-color: var(--orange); }
+  button.primary:hover:not(:disabled) { background: #fb923c; }
+  button.danger { background: var(--red-soft); border-color: var(--red); color: #fca5a5; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+    border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--border);
+    background: var(--card2); color: var(--muted); white-space: nowrap;
+  }
+  .pill.ok { color: #86efac; background: var(--green-soft); border-color: rgba(34,197,94,.4); }
+  .pill.bad { color: #fca5a5; background: var(--red-soft); border-color: rgba(239,68,68,.4); }
+  .pill.warn { color: #fcd34d; background: var(--amber-soft); border-color: rgba(245,158,11,.45); }
+  .pill.orange { color: #fdba74; background: var(--orange-soft); border-color: rgba(249,115,22,.45); }
+  .pill.blue { color: #7dd3fc; background: var(--blue-soft); border-color: rgba(56,189,248,.4); }
+  #timeline {
+    flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .msg-user {
+    align-self: flex-end; max-width: 78%; background: var(--orange-soft);
+    border: 1px solid rgba(249,115,22,.4); border-radius: 12px 12px 3px 12px; padding: 10px 14px;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .msg-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .run-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .step-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .step-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .agent-badge {
+    font-weight: 700; font-size: 12px; letter-spacing: 0.6px; color: var(--orange);
+    text-transform: uppercase;
+  }
+  .telemetry { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--mono); font-size: 11px; }
+  details { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 600; }
+  pre.console {
+    margin: 8px 0 0; font-family: var(--mono); font-size: 11.5px; color: #d6dde8;
+    max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .md { line-height: 1.5; font-size: 13.5px; }
+  .md p { margin: 6px 0; }
+  .md h1, .md h2, .md h3, .md h4 { margin: 12px 0 6px; color: #f7f8fc; }
+  .md h2 { font-size: 15px; border-bottom: 1px solid var(--border); padding-bottom: 3px; }
+  .md h3 { font-size: 14px; color: #fdba74; }
+  .md ul { margin: 6px 0; padding-left: 20px; }
+  .md code {
+    font-family: var(--mono); font-size: 12px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 4px; padding: 1px 4px;
+  }
+  .code-wrap { position: relative; margin: 8px 0; }
+  .code-wrap pre {
+    margin: 0; background: #0a0c10; border: 1px solid var(--border); border-radius: 8px;
+    padding: 28px 12px 10px; overflow-x: auto; font-family: var(--mono); font-size: 12px;
+  }
+  .code-lang {
+    position: absolute; top: 6px; left: 10px; font-family: var(--mono); font-size: 10px;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .copy-btn {
+    position: absolute; top: 4px; right: 6px; padding: 2px 7px; font-size: 10px;
+  }
+  .md table { border-collapse: collapse; margin: 8px 0; width: 100%; font-size: 12px; }
+  .md th, .md td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; }
+  .md th { background: var(--card2); color: #fdba74; }
+  .composer {
+    border-top: 1px solid var(--border); background: var(--panel); padding: 10px 18px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .composer.drag { outline: 2px dashed var(--orange); outline-offset: -4px; }
+  .tag-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tag-chip {
+    padding: 3px 9px; border-radius: 999px; font-size: 11.5px; cursor: pointer;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+  }
+  .tag-chip.active { background: var(--orange-soft); border-color: var(--orange); color: #fdba74; }
+  .composer-row { display: flex; gap: 8px; align-items: flex-end; }
+  #prompt { flex: 1; min-height: 54px; max-height: 180px; resize: vertical; }
+  .cache-hit {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px;
+  }
+  .cache-hit-title { font-weight: 600; color: var(--text); word-break: break-word; }
+  .cache-hit-body { color: var(--muted); font-family: var(--mono); font-size: 10.5px; max-height: 70px; overflow: auto; white-space: pre-wrap; }
+  .log-item {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+    padding: 6px 8px; font-size: 11px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .confirm-box {
+    background: var(--amber-soft); border: 1px solid var(--amber); border-radius: 8px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .muted { color: var(--muted); font-size: 11.5px; }
+  .empty-state {
+    margin: auto; text-align: center; color: var(--muted); max-width: 460px; line-height: 1.6;
+  }
+
+  .tab-btn { padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 600; }
+  .tab-btn.active { background: var(--orange-soft); border-color: var(--orange); color: #fdba74; }
+  #sandboxView {
+    flex: 1; overflow-y: auto; padding: 18px; display: none; flex-direction: column; gap: 14px;
+  }
+  .ws-grid { display: grid; grid-template-columns: minmax(340px, 1.3fr) minmax(260px, 0.9fr); gap: 14px; }
+  @media (max-width: 1080px) { .ws-grid { grid-template-columns: 1fr; } }
+  .ws-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .ws-checks { display: flex; flex-wrap: wrap; gap: 7px; }
+  .ws-checks label.chk {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px;
+  }
+  .ws-warn {
+    background: var(--amber-soft); border: 1px solid rgba(245,158,11,.5); border-radius: 8px;
+    padding: 8px 10px; font-size: 12px; color: #fde68a;
+  }
+  .ws-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .ws-table th, .ws-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .ws-table th { background: var(--card2); color: #fdba74; }
+  .ws-run-row {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; cursor: pointer;
+  }
+  .ws-run-row:hover { border-color: var(--orange); }
+  .ws-sev-high { color: #fca5a5; background: var(--red-soft); border-color: rgba(239,68,68,.45); }
+  .ws-sev-medium { color: #fcd34d; background: var(--amber-soft); border-color: rgba(245,158,11,.45); }
+  .ws-sev-low { color: #7dd3fc; background: var(--blue-soft); border-color: rgba(56,189,248,.4); }
+  .ws-sev-info { color: var(--muted); }
+
+  .hp-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .hp-card.risk-high { border-color: rgba(239,68,68,.55); }
+  .hp-card.risk-medium { border-color: rgba(245,158,11,.5); }
+  .hp-warn-list {
+    margin: 0; padding-left: 18px; color: #fde68a; font-size: 11.5px;
+  }
+  .hp-code {
+    background: #0b0e14; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px;
+    white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow-y: auto; margin: 0;
+  }
+
+  .hc-toggle {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    border: 1px solid rgba(249,115,22,.45); background: rgba(249,115,22,.08); color: #fdba74;
+    cursor: pointer; margin: 0 4px 0 8px;
+  }
+  .hc-toggle input { margin: 0; accent-color: var(--orange); }
+  #hadesChatBar {
+    display: none; flex-direction: column; gap: 7px;
+    background: var(--card2); border: 1px solid rgba(249,115,22,.4);
+    border-radius: 10px; padding: 8px 10px; margin-bottom: 6px;
+  }
+  .hc-loop-warn {
+    background: rgba(245,158,11,.14); border: 1px solid rgba(245,158,11,.65);
+    border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #fde68a;
+  }
+  .hc-delegate {
+    background: var(--blue-soft); border: 1px solid rgba(56,189,248,.45);
+    border-radius: 8px; padding: 8px 10px; font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .hc-inline-list { display: flex; flex-direction: column; gap: 9px; margin-top: 8px; }
+  .hc-res-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 13px; display: flex; flex-direction: column; gap: 9px;
+  }
+</style>
+</head>
+<body>
+<aside>
+  <div class="section">
+    <div class="section-title">
+      <span>Bionic / Status</span>
+      <button id="btnRefresh" type="button" style="padding:2px 7px;font-size:10px;">Refresh</button>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <span id="srvPill" class="pill">Checking...</span>
+      <button id="btnUnload" type="button" class="danger" style="flex:0 0 auto;">Unload LLM</button>
+    </div>
+    <div id="loadedList" class="muted">No models inspected yet.</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Run Controls</div>
+    <div class="row">
+      <label>Sandbox
+        <select id="sandboxMode">
+          <option value="off">off</option>
+          <option value="docker">docker</option>
+          <option value="auto">auto</option>
+          <option value="subprocess">subprocess</option>
+        </select>
+      </label>
+      <label>RAG
+        <select id="ragMode">
+          <option value="hybrid">hybrid</option>
+          <option value="fts">fts</option>
+          <option value="off">off</option>
+        </select>
+      </label>
+    </div>
+    <label>ELEUTHIA DB
+      <select id="ragDb"></select>
+    </label>
+    <div class="row">
+      <input id="newDbName" type="text" placeholder="pentest_client.db">
+      <button id="btnCreateDb" type="button" style="flex:0 0 auto;">+ DB</button>
+    </div>
+    <div class="row">
+      <label>ARTEMIS retries
+        <input id="artemisRetries" type="number" min="0" max="5" value="2">
+      </label>
+    </div>
+    <label class="chk"><input id="allowDelegation" type="checkbox" checked> APOLLO delegation</label>
+    <label class="chk"><input id="confirmAll" type="checkbox"> Confirm route before running</label>
+    <label class="chk"><input id="unloadAfter" type="checkbox" checked> Unload LLM after turn</label>
+  </div>
+
+  <div class="section">
+    <div class="section-title">ELEUTHIA Memory</div>
+    <div id="cacheStats" class="muted">-</div>
+    <div class="row">
+      <input id="cacheQuery" type="text" placeholder="Search memories...">
+      <button id="btnCacheSearch" type="button" style="flex:0 0 auto;">Find</button>
+    </div>
+    <div id="cacheResults" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">
+      <span>Recent Logs</span>
+      <button id="btnLogs" type="button" style="padding:2px 7px;font-size:10px;">Reload</button>
+    </div>
+    <div id="recentLogs" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <polygon points="12,2 22,20 2,20" stroke="#f97316" stroke-width="2" fill="rgba(249,115,22,0.18)"/>
+        <circle cx="12" cy="14" r="3" fill="#f97316"/>
+      </svg>
+      <div>
+        <div>PROJECT GAIA</div>
+        <small>Local multi-agent console &middot; 127.0.0.1</small>
+      </div>
+    </div>
+    <div class="row" style="flex:0 0 auto;">
+      <button id="tabChat" type="button" class="tab-btn active">Chat</button>
+      <button id="tabSandbox" type="button" class="tab-btn">Quick Sandbox &amp; Runs</button>
+      <span id="activeModePill" class="pill orange">sandbox=off | rag=hybrid</span>
+      <button id="btnClear" type="button">Clear</button>
+    </div>
+  </header>
+
+  <div id="timeline">
+    <div class="empty-state" id="emptyState">
+      <div style="font-size:16px;color:#fdba74;font-weight:700;margin-bottom:6px;">Ready for routing</div>
+      Select <strong>@agent</strong> chips below (max 3 unique) or leave empty for <strong>GAIA</strong> auto-routing.
+      Drag UTF-8 files onto the composer to attach them. Live Docker/ARTEMIS logs stream inline.
+    </div>
+  </div>
+
+  <div class="composer" id="composer">
+    <div class="tag-bar">
+      <span class="muted" style="margin-right:2px;">Route:</span>
+      <div id="tagChips" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+      <label class="hc-toggle" title="Stream HADES live in Chat and propose Docker checks for approval"><input id="hadesChatMode" type="checkbox"> HADES Lab</label>
+      <span class="muted" style="margin-left:auto;">Drag files or</span>
+      <button id="btnAttach" type="button" style="padding:3px 9px;">Attach</button>
+      <input id="fileInput" type="file" multiple style="display:none;">
+    </div>
+    <div id="hadesChatBar">
+      <div class="row" style="gap:7px;flex-wrap:wrap;">
+        <label style="flex:0.9;min-width:155px;">Domain
+          <select id="hcDomain">
+            <option value="web_api">web_api (URLs / APIs)</option>
+            <option value="app_code">app_code (Source / APK)</option>
+            <option value="arch_iac">arch_iac (Dockerfile / IaC)</option>
+            <option value="net_iot">net_iot (PCAP / BLE JSON)</option>
+            <option value="custom_script">custom_script (Python)</option>
+          </select>
+        </label>
+        <label style="flex:1.25;min-width:190px;">Authorized URL (optional)
+          <input id="hcTargetUrl" type="text" placeholder="https://ginandjuice.shop/">
+        </label>
+        <label style="flex:0.95;min-width:150px;">Prior run_id (optional)
+          <input id="hcRunId" type="text" placeholder="hades_web_...">
+        </label>
+        <label style="flex:0.55;min-width:95px;">Timeout (s)
+          <input id="hcTimeout" type="number" min="30" max="3600" step="30" value="900">
+        </label>
+      </div>
+      <div class="row" style="gap:7px;flex-wrap:wrap;align-items:flex-end;">
+        <label style="flex:0.9;min-width:170px;">Arena target (:ro)
+          <select id="hcArenaSelect">
+            <option value="">(none selected)</option>
+          </select>
+        </label>
+        <label style="flex:1.2;min-width:190px;">Or path inside D:\GAIA_Arena
+          <input id="hcTargetPath" type="text" placeholder="D:\GAIA_Arena\targets\sample">
+        </label>
+        <span class="muted" style="font-size:11px;color:#fde68a;flex:1 1 220px;">
+          Live HADES planning + inline approval. Isolate client work in <code>pentest_&lt;target&gt;.db</code> or <code>RAG=off</code>.
+        </span>
+      </div>
+    </div>
+    <div id="attChips" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+    <div class="composer-row">
+      <textarea id="prompt" placeholder="Ask GAIA in PT-BR or EN... (Ctrl+Enter or Enter to send; Shift+Enter for newline)"></textarea>
+      <button id="btnSend" type="button" class="primary" style="height:54px;min-width:86px;">Send</button>
+      <button id="btnStop" type="button" class="danger" style="height:54px;display:none;">Stop</button>
+    </div>
+  </div>
+
+  <section id="sandboxView">
+    <div class="ws-warn">
+      Authorized targets only. Before sending live client results to <strong>@hades</strong>, switch
+      <strong>ELEUTHIA DB</strong> to a dedicated <code>pentest_&lt;target&gt;.db</code> or set
+      <strong>RAG</strong> to <code>off</code>. Runs are saved under <code id="wsRunsDirNote">D:\GAIA_Arena\runs</code>.
+    </div>
+
+    <div class="ws-grid">
+      <div class="ws-card">
+        <div class="section-title">
+          <span>Run Scoped Web Check</span>
+          <span id="wsBusyPill" class="pill ok">Idle</span>
+        </div>
+
+        <label>Target Seed URL (http:// or https://)
+          <input id="wsSeedUrl" type="text" placeholder="https://ginandjuice.shop/">
+        </label>
+
+        <div class="row">
+          <label style="flex:1.4;">Check Profile
+            <select id="wsProfile">
+              <option value="recon">recon - Passive</option>
+              <option value="light_attack">light_attack - Safe Active</option>
+              <option value="attack">attack - Bounded Active</option>
+              <option value="targeted">targeted - Specific Tests</option>
+            </select>
+          </label>
+          <label style="flex:0.7;">Max requests
+            <input id="wsMaxReq" type="number" min="1" max="500" value="25">
+          </label>
+          <label style="flex:0.7;">Min delay (s)
+            <input id="wsDelay" type="number" min="0" max="30" step="0.05" value="0.5">
+          </label>
+        </div>
+
+        <div class="row" style="align-items:center;">
+          <span id="wsRiskBadge" class="pill ok" style="flex:0 0 auto;">risk: low</span>
+          <span id="wsProfileDesc" class="muted">DNS, TLS cert, redirects, headers, cookie flags, forms, discovery files, passive JS scan.</span>
+        </div>
+
+        <div class="row">
+          <label>Extra allowed hosts (comma-sep)
+            <input id="wsExtraHosts" type="text" placeholder="api.example.com">
+          </label>
+          <label style="flex:0.65;">Extra ports
+            <input id="wsExtraPorts" type="text" placeholder="8443">
+          </label>
+        </div>
+
+        <label>Specific endpoint URL (optional, used by attack param probes &amp; targeted checks)
+          <input id="wsProbeUrl" type="text" placeholder="https://target.example/api/profile">
+        </label>
+
+        <label id="wsWordlistWrap" style="display:none;">Wordlist on D:\GAIA_Arena\wordlists (optional, read-only)
+          <select id="wsWordlist">
+            <option value="">(none - curated paths only)</option>
+          </select>
+        </label>
+
+        <div id="wsTargetedWrap" style="display:none;flex-direction:column;gap:6px;">
+          <span class="muted">Select targeted checks:</span>
+          <div id="wsTargetedGrid" class="ws-checks"></div>
+        </div>
+
+        <div id="wsAuthWrap" style="display:none;flex-direction:column;gap:6px;">
+          <span class="muted">Optional auth_diff headers (<code>Header: value</code>; masked, deleted right after container exit):</span>
+          <div class="row">
+            <input id="wsAuthA" type="password" autocomplete="off" placeholder="Authorization: Bearer ... (User A)">
+            <input id="wsAuthB" type="password" autocomplete="off" placeholder="Authorization: Bearer ... (User B)">
+          </div>
+        </div>
+
+        <label id="wsJwtWrap" style="display:none;">JWT token for offline jwt_inspect (--network none, signature redacted)
+          <input id="wsRawJwt" type="password" autocomplete="off" placeholder="eyJ...">
+        </label>
+
+        <label class="chk"><input id="wsAllowPrivate" type="checkbox"> Allow private/local IPs (isolated lab targets only)</label>
+
+        <div id="wsConfirmWrap" style="display:none;flex-direction:column;gap:7px;">
+          <label class="chk" style="color:#fde68a;"><input id="wsConfirmScope" type="checkbox"> I confirm I have written authorization to run active checks on this exact host.</label>
+        </div>
+
+        <label id="wsTypedHostWrap" style="display:none;">Type exact hostname to unlock active/targeted run (<code id="wsExpectedHost">-</code>)
+          <input id="wsTypedHost" type="text" autocomplete="off" placeholder="exact hostname">
+        </label>
+
+        <div class="row" style="justify-content:space-between;">
+          <button id="wsRunBtn" type="button" class="primary" style="flex:0 0 auto;min-width:140px;">Run Check</button>
+          <span id="wsStatusText" class="muted">Ready.</span>
+        </div>
+      </div>
+
+      <div class="ws-card">
+        <div class="section-title">
+          <span>Recent Runs (D:\)</span>
+          <button id="wsRefreshRunsBtn" type="button" style="padding:2px 7px;font-size:10px;">Reload</button>
+        </div>
+        <div id="wsRunsList" style="display:flex;flex-direction:column;gap:7px;max-height:460px;overflow-y:auto;">
+          <div class="muted">Loading runs...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ws-card">
+      <div class="section-title">
+        <span>Run Report &amp; Findings</span>
+        <div style="display:flex;gap:6px;">
+          <button id="wsPlanFromRunBtn" type="button" disabled style="padding:4px 10px;">Ask HADES Next Steps</button>
+          <button id="wsSendHadesBtn" type="button" class="primary" disabled style="padding:4px 10px;">Send to @hades</button>
+        </div>
+      </div>
+      <div id="wsLastResult" class="muted">Run a check or click any run in Recent Runs to inspect findings.</div>
+    </div>
+
+    <div class="ws-card">
+      <div class="section-title">
+        <span>HADES Multi-Domain Planner &amp; Approval Queue</span>
+        <span id="hpQueuePill" class="pill">0 pending</span>
+      </div>
+
+      <div class="row">
+        <label style="flex:0.8;">Domain
+          <select id="hpDomain">
+            <option value="web_api">web_api (URLs / APIs)</option>
+            <option value="app_code">app_code (Source / APK / Secrets)</option>
+            <option value="arch_iac">arch_iac (Dockerfile / Compose / STRIDE)</option>
+            <option value="net_iot">net_iot (PCAP / Firmware / BLE JSON)</option>
+            <option value="custom_script">custom_script (Python Verifier)</option>
+          </select>
+        </label>
+        <label style="flex:1.2;">Authorized URL (optional)
+          <input id="hpTargetUrl" type="text" placeholder="https://target.example/">
+        </label>
+        <label style="flex:1;">Prior run_id context (optional)
+          <input id="hpRunId" type="text" placeholder="hades_web_...">
+        </label>
+      </div>
+
+      <div class="row">
+        <label style="flex:1;">Arena target (D:\GAIA_Arena\targets or engagements, mounted :ro)
+          <select id="hpArenaSelect">
+            <option value="">(none selected)</option>
+          </select>
+        </label>
+        <label style="flex:1.1;">Or explicit path inside D:\GAIA_Arena
+          <input id="hpTargetPath" type="text" placeholder="D:\GAIA_Arena\targets\sample">
+        </label>
+      </div>
+
+      <label>Test objective for HADES
+        <input id="hpObjective" type="text" placeholder="Review findings and propose the next 2-3 safe checks to verify exposure">
+      </label>
+
+      <label>Extra notes / pasted snippet / architecture description (treated as untrusted data)
+        <textarea id="hpContext" rows="3" placeholder="Optional architecture summary, snippet, or endpoint list..."></textarea>
+      </label>
+
+      <div class="row" style="align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button id="hpProposeBtn" type="button" class="primary">Ask HADES for Test Plan</button>
+          <label class="chk" style="margin:0;"><input id="hpUnloadAfter" type="checkbox" checked> Unload LLM after planning</label>
+        </div>
+        <span id="hpStatusText" class="muted">Idle.</span>
+      </div>
+
+      <div id="hpPlanSummary" class="muted" style="display:none;"></div>
+      <div id="hpRejectedWrap" style="display:none;"></div>
+      <div id="hpRawWrap" style="display:none;"></div>
+      <div id="hpProposalList" style="display:flex;flex-direction:column;gap:9px;">
+        <div class="muted">No proposals queued yet. HADES never executes anything until you approve a specific card.</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const state = {
+  selectedTags: [],
+  attachments: [],
+  abortCtrl: null,
+  maxAgents: 3,
+  maxAttachmentBytes: 65536,
+  agents: [],
+};
+
+const $ = (id) => document.getElementById(id);
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderInline(text) {
+  let out = esc(text);
+  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  return out;
+}
+
+function renderMarkdown(md) {
+  const src = String(md ?? "").replace(/\r\n/g, "\n");
+  const parts = src.split(/```([a-zA-Z0-9_+-]*)[ \t]*\n([\s\S]*?)```/g);
+  let html = "";
+  for (let i = 0; i < parts.length; i += 3) {
+    const prose = parts[i];
+    if (prose) html += renderProse(prose);
+    if (i + 2 < parts.length) {
+      const lang = esc(parts[i + 1] || "text");
+      const code = parts[i + 2];
+      const enc = btoa(unescape(encodeURIComponent(code)));
+      html += `<div class="code-wrap"><span class="code-lang">${lang}</span>` +
+        `<button type="button" class="copy-btn" data-b64="${enc}">Copy</button>` + `<pre><code>${esc(code)}</code></pre></div>`;
+    }
+  }
+  return html;
+}
+
+function renderProse(text) {
+  const lines = text.split("\n");
+  let html = "";
+  let inList = false;
+  let tableBuf = [];
+  const flushList = () => { if (inList) { html += "</ul>"; inList = false; } };
+  const flushTable = () => {
+    if (!tableBuf.length) return;
+    const rows = tableBuf.filter(r => !/^\|[\s:|-]+\|$/.test(r.trim()));
+    if (rows.length) {
+      html += "<table>";
+      rows.forEach((r, idx) => {
+        const cells = r.trim().replace(/^\||\|$/g, "").split("|");
+        const tag = idx === 0 ? "th" : "td";
+        html += "<tr>" + cells.map(c => `<${tag}>${renderInline(c.trim())}</${tag}>`).join("") + "</tr>"; }); html += "</table>"; } tableBuf = []; }; for (const raw of lines) { const t = raw.trim(); if (t.startsWith("|") && t.endsWith("|")) { flushList(); tableBuf.push(t); continue; } flushTable(); if (!t) { flushList(); continue; } const hm = /^(#{1,4})\s+(.*)$/.exec(t); if (hm) { flushList(); const lvl = hm[1].length; html += `<h${lvl}>${renderInline(hm[2])}</h${lvl}>`; continue; }
+    const lm = /^[-*]\s+(.*)$/.exec(t);
+    if (lm) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${renderInline(lm[1])}</li>`; continue; } flushList(); html += `<p>${renderInline(raw)}</p>`;
+  }
+  flushList();
+  flushTable();
+  return html;
+}
+
+document.addEventListener("click", (ev) => {
+  const btn = ev.target.closest(".copy-btn");
+  if (!btn) return;
+  try {
+    const decoded = decodeURIComponent(escape(atob(btn.dataset.b64)));
+    navigator.clipboard.writeText(decoded).then(() => {
+      const prev = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => btn.textContent = prev, 1000);
+    });
+  } catch (_) {}
+});
+
+function updateModePill() {
+  $("activeModePill").textContent =
+    `sandbox=${$("sandboxMode").value} | rag=${$("ragMode").value} | db=${$("ragDb").value || "-"}`;
+}
+
+function renderTagChips() {
+  const host = $("tagChips");
+  host.innerHTML = "";
+  for (const ag of state.agents) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tag-chip" + (state.selectedTags.includes(ag.name) ? " active" : "");
+    btn.textContent = "@" + ag.name;
+    btn.title = `${ag.model_key} (ctx=${ag.context_length})`;
+    btn.onclick = () => {
+      const idx = state.selectedTags.indexOf(ag.name);
+      if (idx >= 0) state.selectedTags.splice(idx, 1);
+      else if (state.selectedTags.length < state.maxAgents) state.selectedTags.push(ag.name);
+      renderTagChips();
+    };
+    host.appendChild(btn);
+  }
+}
+
+function renderAttChips() {
+  const host = $("attChips");
+  host.innerHTML = "";
+  state.attachments.forEach((a, idx) => {
+    const span = document.createElement("span");
+    span.className = "pill orange";
+    span.innerHTML = `${esc(a.name)} (${a.content.length} ch) <button type="button" style="border:none;background:none;color:#fdba74;padding:0 2px;" aria-label="remove">x</button>`;
+    span.querySelector("button").onclick = () => { state.attachments.splice(idx, 1); renderAttChips(); };
+    host.appendChild(span);
+  });
+}
+
+async function addFiles(fileList) {
+  for (const file of fileList) {
+    if (file.size > state.maxAttachmentBytes) {
+      alert(`Skipped ${file.name}: exceeds ${state.maxAttachmentBytes} bytes.`); continue; } const text = await file.text(); if (text.includes("\u0000")) { alert(`Skipped ${file.name}: appears binary.`);
+      continue;
+    }
+    state.attachments.push({ name: file.name, content: text });
+  }
+  renderAttChips();
+}
+
+async function refreshStatus() {
+  try {
+    const r = await fetch("/api/status");
+    const d = await r.json();
+    state.maxAgents = d.max_agents || 3;
+    state.maxAttachmentBytes = d.max_attachment_bytes || 65536;
+    state.agents = d.agents || [];
+    renderTagChips();
+    const pill = $("srvPill");
+    if (d.server_up) {
+      pill.className = "pill ok";
+      pill.textContent = d.busy ? "API Online (Busy)" : "API Online :1235";
+    } else {
+      pill.className = "pill bad";
+      pill.textContent = "API Offline";
+    }
+    const loaded = d.loaded_models || [];
+    $("loadedList").innerHTML = loaded.length
+      ? loaded.map(m => `<div><span class="pill ${m.is_embedding ? "blue" : "orange"}">${m.is_embedding ? "EMBED" : "LLM"}</span> ${esc(m.instance_id)}</div>`).join("") : (d.server_up ? "No models loaded in VRAM/RAM." : esc(d.server_error || "Start Bionic server on :1235.")); } catch (e) { $("srvPill").className = "pill bad"; $("srvPill").textContent = "UI Error"; } }  async function refreshDbs(prefer) { const r = await fetch("/api/dbs"); const d = await r.json(); const sel = $("ragDb"); const keep = prefer || sel.value || d.default_db; sel.innerHTML = ""; const names = (d.dbs || []).map(x => x.name); if (!names.includes(d.default_db)) names.unshift(d.default_db); for (const nm of names) { const opt = document.createElement("option"); opt.value = nm; opt.textContent = nm; if (nm === keep) opt.selected = true; sel.appendChild(opt); } updateModePill(); refreshCacheStats(); }  async function refreshCacheStats() { const db = $("ragDb").value; if (!db) return; try { const r = await fetch(`/api/cache/stats?db=${encodeURIComponent(db)}`);
+    if (!r.ok) { $("cacheStats").textContent = "DB not initialized yet."; return; }
+    const s = await r.json();
+    const bt = s.by_trust || {};
+    $("cacheStats").innerHTML =
+      `total=<strong>${s.total}</strong> | art=${bt.artifact || 0} | ver=${bt.verified || 0} | draft=${bt.draft || 0}` +
+      ` | <span style="color:#fcd34d;">test_run=${s.test_run_flagged || 0}</span>`;
+  } catch (_) {
+    $("cacheStats").textContent = "Stats unavailable.";
+  }
+}
+
+async function runCacheSearch() {
+  const q = $("cacheQuery").value.trim();
+  const db = $("ragDb").value;
+  const mode = $("ragMode").value === "hybrid" ? "hybrid" : "fts";
+  if (!q) return;
+  const host = $("cacheResults");
+  host.innerHTML = `<div class="muted">Searching (${esc(mode)})...</div>`; try { const r = await fetch(`/api/cache/search?db=${encodeURIComponent(db)}&q=${encodeURIComponent(q)}&mode=${mode}&limit=8`);
+    const d = await r.json();
+    if (!r.ok) { host.innerHTML = `<div class="pill bad">${esc(d.detail || "Search failed")}</div>`; return; }
+    if (!d.hits.length) { host.innerHTML = `<div class="muted">No hits.</div>`; return; }
+    host.innerHTML = "";
+    for (const h of d.hits) {
+      const div = document.createElement("div");
+      div.className = "cache-hit";
+      const trustCls = h.trust === "verified" ? "ok" : (h.trust === "draft" ? "warn" : "blue");
+      const testPill = h.test_run ? `<span class="pill warn">[TEST RUN]</span>` : "";
+      const flagBtn = h.trust !== "artifact"
+        ? `<button type="button" style="padding:1px 6px;font-size:10px;margin-left:auto;">${h.test_run ? "Unflag" : "Flag test"}</button>`
+        : "";
+      div.innerHTML =
+        `<div class="row" style="flex-wrap:wrap;gap:4px;">` +
+        `<span class="pill">#${h.id}</span>` +
+        `<span class="pill ${trustCls}">${esc(h.trust)}</span>${testPill}${flagBtn}</div>` +
+        `<div class="cache-hit-title">${esc(h.title)}</div>` +
+        `<div class="cache-hit-body">${esc(h.content)}</div>`;
+      const btn = div.querySelector("button");
+      if (btn) {
+        btn.onclick = async () => {
+          const fr = await fetch("/api/cache/flag", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ db, entry_id: h.id, test_run: !h.test_run }),
+          });
+          if (fr.ok) { refreshCacheStats(); runCacheSearch(); }
+        };
+      }
+      host.appendChild(div);
+    }
+  } catch (e) {
+    host.innerHTML = `<div class="pill bad">${esc(e.message)}</div>`;
+  }
+}
+
+async function refreshLogs() {
+  try {
+    const r = await fetch("/api/logs/recent?limit=10");
+    const d = await r.json();
+    const host = $("recentLogs");
+    host.innerHTML = "";
+    if (!d.entries.length) { host.innerHTML = `<div class="muted">No session logs yet.</div>`; return; }
+    for (const e of d.entries) {
+      const div = document.createElement("div");
+      div.className = "log-item";
+      const badges = (e.steps || []).map(s => {
+        const extra = s.artemis_status ? ` artemis=${s.artemis_status}` : (s.sbx_status ? ` sbx=${s.sbx_status}` : "");
+        return `<span class="pill">${esc(s.agent)} ${s.tok_s || 0}t/s${esc(extra)}</span>`;
+      }).join(" ");
+      div.innerHTML =
+        `<div class="row" style="justify-content:space-between;"><strong style="color:#fdba74;">${esc((e.seq || []).join(" -> ") || "err")}</strong><span class="muted">${esc((e.timestamp || "").slice(11, 19))}</span></div>` +
+        `<div class="muted">${esc(e.raw_input)}</div>` +
+        `<div style="display:flex;flex-wrap:wrap;gap:3px;">${badges}${e.error ? `<span class="pill bad">ERR</span>` : ""}</div>`;
+      host.appendChild(div);
+    }
+  } catch (_) {}
+}
+
+function appendUserBubble(promptText, tags, atts) {
+  const empty = $("emptyState");
+  if (empty) empty.remove();
+  const div = document.createElement("div");
+  div.className = "msg-user";
+  const chips = [
+    ...tags.map(t => `<span class="pill orange">@${esc(t)}</span>`),
+    ...atts.map(a => `<span class="pill blue">${esc(a.name)}</span>`),
+  ].join("");
+  div.innerHTML = (chips ? `<div class="msg-meta">${chips}</div>` : "") + esc(promptText);
+  $("timeline").appendChild(div);
+  $("timeline").scrollTop = $("timeline").scrollHeight;
+}
+
+function createRunCard() {
+  const card = document.createElement("div");
+  card.className = "run-card";
+  card.innerHTML = `
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+      <div class="route-bar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <span class="pill orange">Starting...</span>
+      </div>
+      <span class="muted run-status">connecting</span>
+    </div>
+    <div class="confirm-slot"></div>
+    <details open class="console-wrap">
+      <summary>Live console stream</summary>
+      <pre class="console"></pre>
+    </details>
+    <div class="steps-slot" style="display:flex;flex-direction:column;gap:10px;"></div>
+  `;
+  $("timeline").appendChild(card);
+  $("timeline").scrollTop = $("timeline").scrollHeight;
+  return card;
+}
+
+function renderStepCard(st) {
+  const div = document.createElement("div");
+  div.className = "step-card";
+  const tokLine = `${st.completion_tokens || 0} tok (reas=${st.reasoning_tokens || 0}, txt=${st.content_tokens || 0})`;
+  const badges = [];
+  badges.push(`<span class="pill">load ${(st.load_time_s || 0).toFixed(2)}s</span>`);
+  if (st.ttft_s != null) badges.push(`<span class="pill">ttft ${Number(st.ttft_s).toFixed(2)}s</span>`);
+  badges.push(`<span class="pill">gen ${(st.elapsed_s || 0).toFixed(2)}s</span>`);
+  badges.push(`<span class="pill">${tokLine}</span>`);
+  badges.push(`<span class="pill orange">${(st.tok_per_s || 0).toFixed(1)} tok/s</span>`);
+  if (st.finish_reason) badges.push(`<span class="pill">${esc(st.finish_reason)}</span>`);
+  const si = st.sandbox_info;
+  if (si && si.status) {
+    const cls = si.exit_code === 0 ? "ok" : "warn";
+    badges.push(`<span class="pill ${cls}">SBX ${esc(si.backend)} exit=${esc(si.exit_code)}</span>`);
+  }
+  const ai = st.artemis_info;
+  if (ai && ai.status) {
+    const cls = ai.status === "passed" ? "ok" : "bad";
+    badges.push(`<span class="pill ${cls}">ARTEMIS ${esc(ai.status)} ${ai.attempts}/${ai.max_attempts} checks=${ai.initial_checks}->${ai.final_checks}</span>`);
+    if (ai.check_count_decreased) badges.push(`<span class="pill warn">checks decreased</span>`);
+  }
+  const ci = st.cache_info;
+  if (ci) {
+    const tcls = ci.trust === "verified" ? "ok" : "warn";
+    badges.push(`<span class="pill ${tcls}">ELEUTHIA recalled=${ci.recalled_count || 0} stored=${esc(ci.trust || "-")}</span>`);
+  }
+  const di = st.delegation_info;
+  if (di && di.specialist) {
+    badges.push(`<span class="pill blue">DELEGATED -> ${esc(di.specialist)}</span>`);
+  }
+  div.innerHTML =
+    `<div class="step-head"><span class="agent-badge">${esc(st.agent)}</span>` +
+    `<div class="telemetry">${badges.join("")}</div></div>` +
+    `<div class="md">${renderMarkdown(st.text || "")}</div>`;
+  return div;
+}
+
+function setBusy(busy) {
+  $("btnSend").disabled = busy;
+  $("btnUnload").disabled = busy;
+  $("btnStop").style.display = busy ? "inline-block" : "none";
+}
+
+async function startRun(payload, reuseCard = null) {
+  const card = reuseCard || createRunCard();
+  const routeBar = card.querySelector(".route-bar");
+  const statusEl = card.querySelector(".run-status");
+  const confirmSlot = card.querySelector(".confirm-slot");
+  const consolePre = card.querySelector(".console");
+  const consoleWrap = card.querySelector(".console-wrap");
+  const stepsSlot = card.querySelector(".steps-slot");
+
+  confirmSlot.innerHTML = "";
+  setBusy(true);
+  state.abortCtrl = new AbortController();
+
+  try {
+    const resp = await fetch("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: state.abortCtrl.signal,
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      statusEl.textContent = "error";
+      routeBar.innerHTML = `<span class="pill bad">HTTP ${resp.status}:${esc(err.detail || "failed")}</span>`;
+      return;
+    }
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const blocks = buf.split("\n\n");
+      buf = blocks.pop() || "";
+      for (const blk of blocks) {
+        let evName = "message";
+        const dataLines = [];
+        for (const ln of blk.split("\n")) {
+          if (ln.startsWith("event:")) evName = ln.slice(6).trim();
+          else if (ln.startsWith("data:")) dataLines.push(ln.slice(5).trim());
+        }
+        if (!dataLines.length) continue;
+        const data = JSON.parse(dataLines.join("\n"));
+        if (evName === "status") {
+          statusEl.textContent = data.message || "";
+        } else if (evName === "route") {
+          const seq = (data.agent_sequence || []).map(a => `<span class="pill orange">${esc(a)}</span>`).join(" &rarr; ");
+          routeBar.innerHTML = `<span class="pill blue">${esc(data.mode)}</span>${seq}<span class="pill">conf=${esc(data.confidence)}</span><span class="muted">${esc(data.reason)}</span>`;
+        } else if (evName === "confirm_required") {
+          statusEl.textContent = "awaiting confirmation";
+          const box = document.createElement("div");
+          box.className = "confirm-box";
+          box.innerHTML =
+            `<div><strong>Confirm route:</strong> ${esc(data.agent_sequence.join(" -> "))} <span class="muted">(${esc(data.reason)})</span></div>` +
+            `<div class="muted">obj_en: ${esc(data.objective_en)}</div>` +
+            `<div class="row"><input type="text" class="ov-input" value="${esc(data.agent_sequence.join(", "))}" placeholder="Comma-separated override">` +
+            `<button type="button" class="primary approve-btn" style="flex:0 0 auto;">Approve &amp; Run</button>` +
+            `<button type="button" class="cancel-btn" style="flex:0 0 auto;">Cancel</button></div>`;
+          box.querySelector(".approve-btn").onclick = () => {
+            const ov = box.querySelector(".ov-input").value.split(",").map(s => s.trim()).filter(Boolean);
+            startRun({
+              ...payload,
+              confirmed: true,
+              approved_plan: {
+                agent_sequence: ov.length ? ov : data.agent_sequence,
+                objective_en: data.objective_en,
+                reason: "User confirmed in Web UI",
+                mode: data.mode || "explicit",
+              },
+            }, card);
+          };
+          box.querySelector(".cancel-btn").onclick = () => {
+            confirmSlot.innerHTML = `<span class="pill">Cancelled</span>`;
+            statusEl.textContent = "cancelled";
+          };
+          confirmSlot.appendChild(box);
+        } else if (evName === "stdout") {
+          consolePre.textContent += data.chunk || "";
+          consolePre.scrollTop = consolePre.scrollHeight;
+          $("timeline").scrollTop = $("timeline").scrollHeight;
+        } else if (evName === "result") {
+          statusEl.textContent = `done (${data.elapsed_total_s}s)`;
+          consoleWrap.open = false;
+          stepsSlot.innerHTML = "";
+          for (const st of (data.steps || [])) stepsSlot.appendChild(renderStepCard(st));
+          refreshCacheStats();
+          refreshLogs();
+          refreshStatus();
+        } else if (evName === "error") {
+          statusEl.textContent = "error";
+          stepsSlot.innerHTML += `<div class="pill bad">${esc(data.type)}:${esc(data.message)}</div>`;
+        }
+      }
+    }
+  } catch (e) {
+    if (e.name === "AbortError") statusEl.textContent = "stream stopped";
+    else stepsSlot.innerHTML += `<div class="pill bad">${esc(e.message)}</div>`;
+  } finally {
+    state.abortCtrl = null;
+    setBusy(false);
+    refreshStatus();
+  }
+}
+
+$("btnSend").onclick = () => {
+  const promptText = $("prompt").value.trim();
+  if (!promptText) return;
+  if ($("hadesChatMode").checked) {
+    startHadesChatStream(promptText);
+    return;
+  }
+  const tags = [...state.selectedTags];
+  const atts = [...state.attachments];
+  const payload = {
+    prompt: promptText,
+    tags,
+    attachments: atts,
+    sandbox_mode: $("sandboxMode").value,
+    rag_mode: $("ragMode").value,
+    rag_db: $("ragDb").value || null,
+    allow_delegation: $("allowDelegation").checked,
+    artemis_retries: Number($("artemisRetries").value) || 0,
+    confirm_all: $("confirmAll").checked,
+    confirmed: false,
+    unload_after: $("unloadAfter").checked,
+  };
+  appendUserBubble(promptText, tags, atts);
+  $("prompt").value = "";
+  state.attachments = [];
+  renderAttChips();
+  startRun(payload);
+};
+
+$("prompt").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("btnSend").click(); }
+});
+$("btnStop").onclick = () => { if (state.abortCtrl) state.abortCtrl.abort(); };
+$("btnClear").onclick = () => { $("timeline").innerHTML = ""; };
+$("btnRefresh").onclick = refreshStatus;
+$("btnLogs").onclick = refreshLogs;
+$("btnCacheSearch").onclick = runCacheSearch;
+$("cacheQuery").addEventListener("keydown", (ev) => { if (ev.key === "Enter") runCacheSearch(); });
+$("btnAttach").onclick = () => $("fileInput").click();
+$("fileInput").onchange = (ev) => { addFiles(ev.target.files); ev.target.value = ""; };
+$("composer").addEventListener("dragover", (ev) => { ev.preventDefault(); $("composer").classList.add("drag"); });
+$("composer").addEventListener("dragleave", () => $("composer").classList.remove("drag"));
+$("composer").addEventListener("drop", (ev) => {
+  ev.preventDefault();
+  $("composer").classList.remove("drag");
+  if (ev.dataTransfer.files.length) addFiles(ev.dataTransfer.files);
+});
+$("sandboxMode").onchange = updateModePill;
+$("ragMode").onchange = updateModePill;
+$("ragDb").onchange = () => { updateModePill(); refreshCacheStats(); };
+$("btnCreateDb").onclick = async () => {
+  const nm = $("newDbName").value.trim();
+  if (!nm) return;
+  const r = await fetch("/api/dbs/create", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: nm }),
+  });
+  const d = await r.json();
+  if (!r.ok) { alert(d.detail || "Failed to create DB."); return; }
+  $("newDbName").value = "";
+  await refreshDbs(d.created);
+};
+$("btnUnload").onclick = async () => {
+  const r = await fetch("/api/unload", { method: "POST" });
+  const d = await r.json();
+  if (!r.ok) alert(d.detail || "Unload failed.");
+  refreshStatus();
+};
+
+refreshStatus();
+refreshDbs();
+refreshLogs();
+
+const wsState = {
+  meta: null,
+  busy: false,
+  lastRunId: null,
+  lastReport: null,
+  lastCompact: null,
+  lastSeedUrl: "",
+  lastProfile: "recon",
+};
+
+function switchMainTab(tab) {
+  const isChat = (tab === "chat");
+  $("timeline").style.display = isChat ? "" : "none";
+  $("composer").style.display = isChat ? "" : "none";
+  $("sandboxView").style.display = isChat ? "none" : "flex";
+  $("tabChat").classList.toggle("active", isChat);
+  $("tabSandbox").classList.toggle("active", !isChat);
+  if (!isChat) {
+    loadWebCheckMeta();
+    refreshWebRuns();
+    refreshArenaTargets();
+    refreshHadesProposals();
+  }
+}
+
+function parseExpectedHost() {
+  const raw = $("wsSeedUrl").value.trim();
+  if (!raw) return "-";
+  try {
+    return new URL(raw).hostname.toLowerCase().replace(/\.$/, "") || "-";
+  } catch (_) {
+    return "-";
+  }
+}
+
+function updateWsTargetedVisibility() {
+  const checked = Array.from(document.querySelectorAll(".ws-tchk:checked")).map(el => el.value);
+  const isTargeted = ($("wsProfile").value === "targeted");
+  $("wsAuthWrap").style.display = (isTargeted && checked.includes("auth_diff")) ? "flex" : "none";
+  $("wsJwtWrap").style.display = (isTargeted && checked.includes("jwt_inspect")) ? "flex" : "none";
+}
+
+function syncWsProfileUi(applyDefaults) {
+  const prof = $("wsProfile").value;
+  const info = (wsState.meta && wsState.meta.profiles) ? wsState.meta.profiles[prof] : null;
+  if (info) {
+    $("wsProfileDesc").textContent = info.description || "";
+    const rb = $("wsRiskBadge");
+    rb.textContent = "risk: " + info.risk;
+    rb.className = "pill " + (info.risk === "high" ? "bad" : (info.risk === "medium" ? "warn" : "ok"));
+    if (applyDefaults) {
+      $("wsMaxReq").value = info.default_max_requests;
+      $("wsDelay").value = info.default_min_delay_s;
+    }
+    $("wsConfirmWrap").style.display = info.needs_confirm ? "flex" : "none";
+    $("wsTypedHostWrap").style.display = info.needs_typed_host ? "flex" : "none";
+  } else {
+    $("wsConfirmWrap").style.display = (prof !== "recon") ? "flex" : "none";
+    $("wsTypedHostWrap").style.display = (prof === "attack" || prof === "targeted") ? "flex" : "none";
+  }
+  $("wsWordlistWrap").style.display = (prof === "attack") ? "flex" : "none";
+  $("wsTargetedWrap").style.display = (prof === "targeted") ? "flex" : "none";
+  $("wsExpectedHost").textContent = parseExpectedHost();
+  updateWsTargetedVisibility();
+}
+
+async function loadWebCheckMeta() {
+  try {
+    const r = await fetch("/api/web-checks/meta");
+    if (!r.ok) return;
+    const d = await r.json();
+    wsState.meta = d;
+    $("wsRunsDirNote").textContent = d.runs_dir || "D:\\GAIA_Arena\\runs";
+    const bp = $("wsBusyPill");
+    bp.textContent = d.busy ? "Running..." : "Idle";
+    bp.className = "pill " + (d.busy ? "warn" : "ok");
+
+    const wlSel = $("wsWordlist");
+    const keepWl = wlSel.value;
+    wlSel.innerHTML = '<option value="">(none - curated paths only)</option>';
+    for (const w of (d.wordlists || [])) {
+      const opt = document.createElement("option");
+      opt.value = w.name;
+      opt.textContent = `${w.name} (${Math.round((w.bytes || 0) / 1024)} KB)`;
+      if (w.name === keepWl) opt.selected = true;
+      wlSel.appendChild(opt);
+    }
+
+    const tGrid = $("wsTargetedGrid");
+    if (!tGrid.dataset.ready) {
+      tGrid.innerHTML = "";
+      for (const name of (d.targeted_checks || [])) {
+        const lbl = document.createElement("label");
+        lbl.className = "chk";
+        lbl.innerHTML = `<input type="checkbox" class="ws-tchk" value="${esc(name)}"> ${esc(name)}`;
+        lbl.querySelector("input").addEventListener("change", updateWsTargetedVisibility);
+        tGrid.appendChild(lbl);
+      }
+      tGrid.dataset.ready = "1";
+    }
+    syncWsProfileUi(false);
+  } catch (_) {}
+}
+
+function renderWsDetail(data) {
+  wsState.lastRunId = data.run_id || null;
+  wsState.lastReport = data.report || null;
+  wsState.lastCompact = data.compact_attachment || null;
+  wsState.lastSeedUrl = (data.report && data.report.seed_url) || (data.scope && data.scope.seed_url) || "";
+  wsState.lastProfile = (data.report && data.report.profile) || (data.scope && data.scope.profile) || "recon";
+  $("wsSendHadesBtn").disabled = !wsState.lastCompact;
+  $("wsPlanFromRunBtn").disabled = !wsState.lastRunId;
+
+  const host = $("wsLastResult");
+  if (!data.report) {
+    const errTxt = data.stderr_tail || data.log_tail || "No report.json produced.";
+    host.innerHTML = `<div class="pill bad">No report</div><pre class="console">${esc(errTxt)}</pre>`;
+    return;
+  }
+
+  const rep = data.report;
+  const findings = rep.findings || [];
+  const counts = { high: 0, medium: 0, low: 0, info: 0 };
+  for (const f of findings) {
+    const sv = String(f.severity || "info").toLowerCase();
+    if (counts[sv] !== undefined) counts[sv] += 1;
+    else counts.info += 1;
+  }
+  const recon = rep.recon || {};
+  const tls = recon.tls || null;
+  const metaPills = [
+    `<span class="pill orange">${esc(data.run_id || "")}</span>`,
+    `<span class="pill blue">${esc(rep.profile || "")}</span>`,
+    `<span class="pill">req=${esc(rep.requests_sent ?? 0)}</span>`,
+    rep.rate_limited ? `<span class="pill warn">RATE LIMITED</span>` : "",
+    tls ? `<span class="pill ${tls.verified ? "ok" : "bad"}">TLS ${esc(tls.protocol || (tls.verified ? "ok" : "err"))}${tls.days_until_expiry != null ? ` (${esc(tls.days_until_expiry)}d)` : ""}</span>` : "",
+    `<span class="pill ws-sev-high">H:${counts.high}</span>`,
+    `<span class="pill ws-sev-medium">M:${counts.medium}</span>`,
+    `<span class="pill ws-sev-low">L:${counts.low}</span>`,
+    `<span class="pill ws-sev-info">I:${counts.info}</span>`,
+  ].join(" ");
+
+  let tableHtml = `<div class="muted">No findings recorded for this run.</div>`;
+  if (findings.length) {
+    const rows = findings.map(f => {
+      const sv = String(f.severity || "info").toLowerCase();
+      const cls = ["high", "medium", "low", "info"].includes(sv) ? ("ws-sev-" + sv) : "ws-sev-info";
+      return `<tr><td><span class="pill ${cls}">${esc(sv.toUpperCase())}</span></td><td>${esc(f.check)}</td><td>${esc(f.title)}</td><td><code>${esc(f.url)}</code></td><td>${esc(f.evidence)}</td></tr>`;
+    }).join("");
+    tableHtml = `<table class="ws-table"><tr><th>Sev</th><th>Check</th><th>Title</th><th>URL</th><th>Evidence</th></tr>${rows}</table>`;
+  }
+
+  const rawJson = JSON.stringify(rep, null, 2);
+  const logHtml = data.log_tail
+    ? `<details><summary>run.log tail</summary><pre class="console">${esc(data.log_tail)}</pre></details>`
+    : "";
+
+  host.innerHTML =
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${metaPills}</div>` +
+    tableHtml +
+    `<details style="margin-top:8px;"><summary>Raw report.json (${rawJson.length} chars)</summary><pre class="console">${esc(rawJson)}</pre></details>` +
+    logHtml;
+}
+
+async function refreshWebRuns() {
+  const list = $("wsRunsList");
+  try {
+    const r = await fetch("/api/web-checks/runs?limit=15");
+    if (!r.ok) { list.innerHTML = `<div class="pill bad">Failed to load runs.</div>`; return; }
+    const d = await r.json();
+    const runs = d.runs || [];
+    if (!runs.length) { list.innerHTML = `<div class="muted">No hades_web_* runs on D: yet.</div>`; return; }
+    list.innerHTML = "";
+    for (const item of runs) {
+      const div = document.createElement("div");
+      div.className = "ws-run-row";
+      const sc = item.severity_counts || {};
+      div.innerHTML =
+        `<div class="row" style="justify-content:space-between;"><strong style="color:#fdba74;font-size:11.5px;">${esc(item.run_id)}</strong><span class="pill blue">${esc(item.profile)}</span></div>` +
+        `<div class="muted" style="word-break:break-all;">${esc(item.seed_url || "(no url)")}</div>` +
+        `<div style="display:flex;flex-wrap:wrap;gap:4px;">` +
+        `<span class="pill">req=${esc(item.requests_sent ?? "-")}</span>` +
+        `<span class="pill ws-sev-high">H:${sc.high || 0}</span>` +
+        `<span class="pill ws-sev-medium">M:${sc.medium || 0}</span>` +
+        `<span class="pill ws-sev-low">L:${sc.low || 0}</span>` +
+        (item.rate_limited ? `<span class="pill warn">429</span>` : "") +
+        `</div>`;
+      div.onclick = async () => {
+        $("wsStatusText").textContent = "Loading " + item.run_id + "...";
+        const dr = await fetch("/api/web-checks/runs/" + encodeURIComponent(item.run_id));
+        if (!dr.ok) { $("wsStatusText").textContent = "Failed to load run."; return; }
+        const dd = await dr.json();
+        renderWsDetail(dd);
+        $("wsStatusText").textContent = "Loaded " + item.run_id;
+      };
+      list.appendChild(div);
+    }
+  } catch (e) {
+    list.innerHTML = `<div class="pill bad">${esc(e.message)}</div>`; } }  async function runWebCheck() { if (wsState.busy) return; const seed = $("wsSeedUrl").value.trim(); if (!seed) { $("wsStatusText").textContent = "Enter a seed URL first."; return; } const profile = $("wsProfile").value; const extraHosts = $("wsExtraHosts").value.split(",").map(s => s.trim()).filter(Boolean); const extraPorts = $("wsExtraPorts").value.split(",").map(s => Number(s.trim())).filter(n => Number.isInteger(n) && n >= 1 && n <= 65535); const targeted = Array.from(document.querySelectorAll(".ws-tchk:checked")).map(el => el.value);  const payload = { seed_url: seed, profile, extra_hosts: extraHosts, extra_ports: extraPorts, allow_private_ips: $("wsAllowPrivate").checked, max_requests: $("wsMaxReq").value ? Number($("wsMaxReq").value) : null, min_delay_s: $("wsDelay").value !== "" ? Number($("wsDelay").value) : null, targeted_checks: targeted, wordlist_name: $("wsWordlist").value || null, probe_url: $("wsProbeUrl").value.trim() || null, raw_jwt: $("wsRawJwt").value.trim() || null, auth_header_a: $("wsAuthA").value.trim() || null, auth_header_b: $("wsAuthB").value.trim() || null, confirm_scope: $("wsConfirmScope").checked, typed_host_confirm: $("wsTypedHost").value.trim(), };  wsState.busy = true; $("wsRunBtn").disabled = true; $("wsBusyPill").textContent = "Running..."; $("wsBusyPill").className = "pill warn"; $("wsStatusText").textContent = `Running ${profile} in gaia-hades-web:v1...`;
+
+  try {
+    const r = await fetch("/api/web-checks/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json().catch(() => ({ detail: r.statusText }));
+    if (!r.ok) {
+      $("wsStatusText").textContent = "Blocked: " + (d.detail || r.statusText);
+      return;
+    }
+    $("wsRawJwt").value = "";
+    $("wsAuthA").value = "";
+    $("wsAuthB").value = "";
+    $("wsStatusText").textContent = `Done: ${d.run_id} (exit=${d.exit_code}, ${d.elapsed_s}s)`; renderWsDetail(d); refreshWebRuns(); } catch (e) { $("wsStatusText").textContent = "Error: " + e.message; } finally { wsState.busy = false; $("wsRunBtn").disabled = false; $("wsBusyPill").textContent = "Idle"; $("wsBusyPill").className = "pill ok"; } }  function sendLastToHades() { if (!wsState.lastCompact || !wsState.lastRunId) return; if (!state.selectedTags.includes("hades")) { if (state.selectedTags.length >= state.maxAgents) { state.selectedTags = [...state.selectedTags.slice(0, state.maxAgents - 1), "hades"]; } else { state.selectedTags.push("hades"); } renderTagChips(); } const fname = `hades_${wsState.lastRunId}.json`;
+  state.attachments = state.attachments.filter(a => a.name !== fname);
+  state.attachments.push({ name: fname, content: wsState.lastCompact });
+  renderAttChips();
+  if (!$("prompt").value.trim()) {
+    $("prompt").value =
+      `Triage the attached ${wsState.lastProfile} report for${wsState.lastSeedUrl || "the authorized target"}. ` +
+      `Prioritize real findings over low-signal/default banners, note missing defenses and false-positive caveats, ` +
+      `and list concrete manual verification steps for Burp/Caido/ZAP.`;
+  }
+  switchMainTab("chat");
+  $("prompt").focus();
+}
+
+$("tabChat").onclick = () => switchMainTab("chat");
+$("tabSandbox").onclick = () => switchMainTab("sandbox");
+$("wsProfile").onchange = () => syncWsProfileUi(true);
+$("wsSeedUrl").oninput = () => { $("wsExpectedHost").textContent = parseExpectedHost(); };
+$("wsRunBtn").onclick = runWebCheck;
+$("wsRefreshRunsBtn").onclick = refreshWebRuns;
+$("wsSendHadesBtn").onclick = sendLastToHades;
+
+
+const hpState = { busy: false };
+
+function setHpStatus(msg) {
+  $("hpStatusText").textContent = msg;
+}
+
+async function refreshArenaTargets() {
+  try {
+    const r = await fetch("/api/hades/arena-targets");
+    if (!r.ok) return;
+    const d = await r.json();
+    const items = d.targets || [];
+    for (const sid of ["hpArenaSelect", "hcArenaSelect"]) {
+      const sel = $(sid);
+      if (!sel) continue;
+      const keep = sel.value;
+      sel.innerHTML = '<option value="">(none selected)</option>';
+      for (const item of items) {
+        const opt = document.createElement("option");
+        opt.value = item.path;
+        const tag = item.is_dir ? "dir" : `${Math.round((item.bytes || 0) / 1024)}KB`;
+        opt.textContent = `[${item.root}] ${item.name} (${tag})`;
+        if (item.path === keep) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+  } catch (_) {}
+}
+
+$("hpArenaSelect").onchange = () => {
+  if ($("hpArenaSelect").value) $("hpTargetPath").value = $("hpArenaSelect").value;
+};
+$("hpProposeBtn").onclick = askHadesForPlan;
+$("wsPlanFromRunBtn").onclick = useLastRunForHadesPlanner;
+
+
+function syncHadesChatModeUi() {
+  const on = $("hadesChatMode").checked;
+  $("hadesChatBar").style.display = on ? "flex" : "none";
+  $("btnSend").textContent = on ? "Plan" : "Send";
+  $("prompt").placeholder = on
+    ? "Describe the security goal for HADES (streams live & proposes checks for approval)..."
+    : "Ask GAIA in PT-BR or EN... (Ctrl+Enter or Enter to send; Shift+Enter for newline)";
+  if (on) refreshArenaTargets();
+}
+
+function useLastRunForHadesPlanner() {
+  if (!wsState.lastRunId) return;
+  continueWithHadesInChat(wsState.lastRunId, wsState.lastSeedUrl || "");
+}
+
+function continueWithHadesInChat(runId, seedUrl) {
+  $("hadesChatMode").checked = true;
+  syncHadesChatModeUi();
+  if (runId) $("hcRunId").value = runId;
+  if (seedUrl && /^https?:\/\//i.test(seedUrl)) {
+    $("hcTargetUrl").value = seedUrl;
+    $("hcDomain").value = "web_api";
+  } else if (seedUrl) {
+    $("hcTargetPath").value = seedUrl;
+  }
+  if (!$("prompt").value.trim()) {
+    $("prompt").value = `Analyze ${runId || "the latest results"} and propose 2-3 minimal, high-signal follow-up checks.`;
+  }
+  switchMainTab("chat");
+  $("prompt").focus();
+}
+
+function handoffToHephaestus(runId, compactJson, reasonText, seedUrl) {
+  $("hadesChatMode").checked = false;
+  syncHadesChatModeUi();
+  if (!state.selectedTags.includes("hephaestus")) {
+    if (state.selectedTags.length >= state.maxAgents) {
+      state.selectedTags = [...state.selectedTags.slice(0, state.maxAgents - 1), "hephaestus"];
+    } else {
+      state.selectedTags.push("hephaestus");
+    }
+    renderTagChips();
+  }
+  if (compactJson) {
+    const fname = `hades_${runId || "context"}.json`;
+    state.attachments = state.attachments.filter(a => a.name !== fname);
+    state.attachments.push({ name: fname, content: compactJson });
+    renderAttChips();
+  }
+  $("prompt").value =
+    `Build or fix a clean, self-contained Python verification script for authorized target ${seedUrl || "(see attached)"}. ` +
+    (reasonText ? `HADES handoff note: ${reasonText} ` : "") +
+    `Include basic safety checks and unit checks for offline validation.`;
+  switchMainTab("chat");
+  $("prompt").focus();
+}
+
+function buildReportSummaryHtml(data) {
+  if (!data.report) {
+    const errTxt = data.stderr_tail || data.log_tail || "No report.json produced.";
+    return `<div class="pill bad">No report</div><pre class="console">${esc(errTxt)}</pre>`;
+  }
+  const rep = data.report;
+  const findings = rep.findings || [];
+  const counts = { high: 0, medium: 0, low: 0, info: 0 };
+  for (const f of findings) {
+    const sv = String(f.severity || "info").toLowerCase();
+    if (counts[sv] !== undefined) counts[sv] += 1;
+    else counts.info += 1;
+  }
+  const recon = rep.recon || {};
+  const tls = recon.tls || null;
+  const metaPills = [
+    `<span class="pill orange">${esc(data.run_id || "")}</span>`,
+    `<span class="pill blue">${esc(rep.profile || "")}</span>`,
+    `<span class="pill">req=${esc(rep.requests_sent ?? 0)}</span>`,
+    data.elapsed_s != null ? `<span class="pill">${esc(data.elapsed_s)}s</span>` : "",
+    rep.rate_limited ? `<span class="pill warn">RATE LIMITED</span>` : "",
+    tls ? `<span class="pill ${tls.verified ? "ok" : "bad"}">TLS ${esc(tls.protocol || (tls.verified ? "ok" : "err"))}${tls.days_until_expiry != null ? ` (${esc(tls.days_until_expiry)}d)` : ""}</span>` : "",
+    `<span class="pill ws-sev-high">H:${counts.high}</span>`,
+    `<span class="pill ws-sev-medium">M:${counts.medium}</span>`,
+    `<span class="pill ws-sev-low">L:${counts.low}</span>`,
+    `<span class="pill ws-sev-info">I:${counts.info}</span>`,
+  ].join(" ");
+
+  let tableHtml = `<div class="muted">No findings recorded for this run.</div>`;
+  if (findings.length) {
+    const rows = findings.slice(0, 40).map(f => {
+      const sv = String(f.severity || "info").toLowerCase();
+      const cls = ["high", "medium", "low", "info"].includes(sv) ? ("ws-sev-" + sv) : "ws-sev-info";
+      return `<tr><td><span class="pill ${cls}">${esc(sv.toUpperCase())}</span></td><td>${esc(f.check)}</td><td>${esc(f.title)}</td><td><code>${esc(f.url || f.file || "")}</code></td><td>${esc(f.evidence)}</td></tr>`;
+    }).join("");
+    tableHtml = `<table class="ws-table"><tr><th>Sev</th><th>Check</th><th>Title</th><th>Target</th><th>Evidence</th></tr>${rows}</table>`;
+  }
+  const rawJson = JSON.stringify(rep, null, 2);
+  const logHtml = data.log_tail
+    ? `<details><summary>run.log tail</summary><pre class="console">${esc(data.log_tail)}</pre></details>`
+    : "";
+  return (
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${metaPills}</div>` +
+    tableHtml +
+    `<details style="margin-top:8px;"><summary>Raw report.json (${rawJson.length} chars)</summary><pre class="console">${esc(rawJson)}</pre></details>` +
+    logHtml
+  );
+}
+
+function appendExecutionResultCard(execData, propMeta) {
+  const card = document.createElement("div");
+  card.className = "hc-res-card";
+  const okRun = (execData.exit_code === 0 && !execData.timed_out);
+  const seedUrl = (execData.report && execData.report.seed_url) || (propMeta && (propMeta.expected_host || propMeta.target_path)) || "";
+  card.innerHTML =
+    `<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">` +
+    `<strong style="color:#fdba74;">Sandbox Result: ${esc((propMeta && propMeta.title) || execData.run_id)}</strong>` +
+    `<span class="pill ${okRun ? "ok" : "bad"}">exit=${esc(execData.exit_code)}${execData.timed_out ? " TIMEOUT" : ""}</span>` +
+    `</div>` +
+    `<div>${buildReportSummaryHtml(execData)}</div>`;
+
+  const foot = document.createElement("div");
+  foot.className = "row";
+  foot.style.cssText = "justify-content:flex-end;gap:8px;flex-wrap:wrap;";
+
+  const contBtn = document.createElement("button");
+  contBtn.type = "button";
+  contBtn.className = "primary";
+  contBtn.textContent = "Continue w/ HADES";
+  contBtn.onclick = () => continueWithHadesInChat(execData.run_id, seedUrl);
+
+  const hephBtn = document.createElement("button");
+  hephBtn.type = "button";
+  hephBtn.textContent = "Hand off to @hephaestus";
+  hephBtn.onclick = () => handoffToHephaestus(
+    execData.run_id,
+    execData.compact_attachment || null,
+    okRun ? "Follow up with a custom Python check based on this run." : `Previous run ${execData.run_id} failed (exit=${execData.exit_code}).`,
+    seedUrl,
+  );
+
+  foot.appendChild(hephBtn);
+  foot.appendChild(contBtn);
+  card.appendChild(foot);
+  $("timeline").appendChild(card);
+  $("timeline").scrollTop = $("timeline").scrollHeight;
+}
+
+function buildInlineProposalCard(prop, opts = {}) {
+  const inChat = Boolean(opts.inChat);
+  const card = document.createElement("div");
+  const risk = String(prop.computed_risk || "medium").toLowerCase();
+  card.className = `hp-card risk-${risk}`;
+
+  const riskCls = risk === "high" ? "ws-sev-high" : (risk === "medium" ? "ws-sev-medium" : "ws-sev-low");
+  const statusCls = prop.status === "executed" ? "ok" : (prop.status === "failed" ? "bad" : (prop.status === "pending" ? "warn" : ""));
+  const netLabel = prop.requires_network ? "NET: bridge" : "OFFLINE: none";
+  const netCls = prop.requires_network ? "warn" : "ok";
+
+  const headerHtml =
+    `<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">` +
+    `<strong style="color:#fdba74;">${esc(prop.title)}</strong>` +
+    `<div style="display:flex;flex-wrap:wrap;gap:5px;">` +
+    `<span class="pill blue">${esc(prop.domain)}</span>` +
+    `<span class="pill">${esc(prop.runner)}</span>` +
+    `<span class="pill ${riskCls}">risk: ${esc(risk)}</span>` +
+    `<span class="pill ${netCls}">${esc(netLabel)}</span>` +
+    `<span class="pill ${statusCls} prop-status-pill">${esc(prop.status)}</span>` +
+    `</div></div>`;
+
+  const metaLines = [];
+  if (prop.rationale) metaLines.push(`<div><strong>Why:</strong> ${esc(prop.rationale)}</div>`);
+  if (prop.expected_signal) metaLines.push(`<div><strong>Signal:</strong> ${esc(prop.expected_signal)}</div>`);
+  if (prop.claimed_risk && prop.claimed_risk !== prop.computed_risk) {
+    metaLines.push(`<div class="muted">LLM claimed risk: <code>${esc(prop.claimed_risk)}</code> &rarr; policy computed: <code>${esc(prop.computed_risk)}</code></div>`);
+  }
+  metaLines.push(`<div class="muted" style="font-size:11px;">id=<code>${esc(prop.proposal_id)}</code> &middot; sha256=<code>${esc(String(prop.digest_sha256 || "").slice(0, 16))}...</code></div>`);
+
+  let warnHtml = "";
+  if (prop.warnings && prop.warnings.length) {
+    warnHtml = `<ul class="hp-warn-list">${prop.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  }
+
+  let payloadPreview = "";
+  if (prop.runner === "custom_python" && prop.payload && prop.payload.python_script) {
+    payloadPreview = `<details open><summary>Python script to execute</summary><pre class="hp-code">${esc(prop.payload.python_script)}</pre></details>`;
+  } else if (prop.runner === "manual_task" && prop.payload && prop.payload.steps) {
+    payloadPreview = `<ol style="margin:2px 0;padding-left:20px;font-size:12px;">${prop.payload.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`;
+  } else {
+    payloadPreview = `<details><summary>Exact payload JSON</summary><pre class="hp-code">${esc(JSON.stringify(prop.payload || {}, null, 2))}</pre></details>`;
+  }
+
+  card.innerHTML = headerHtml + `<div style="font-size:12px;">${metaLines.join("")}</div>` + warnHtml + payloadPreview;
+
+  if (prop.status === "pending") {
+    const ctrl = document.createElement("div");
+    ctrl.style.cssText = "display:flex;flex-direction:column;gap:7px;margin-top:4px;border-top:1px solid var(--border);padding-top:8px;";
+
+    if (prop.runner === "manual_task") {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.style.justifyContent = "flex-end";
+      const rejBtn = document.createElement("button");
+      rejBtn.type = "button";
+      rejBtn.textContent = "Dismiss Checklist";
+      rejBtn.onclick = async () => {
+        await fetch(`/api/hades/proposals/${encodeURIComponent(prop.proposal_id)}/reject`, { method: "POST" });
+        prop.status = "rejected";
+        card.querySelector(".prop-status-pill").textContent = "rejected";
+        ctrl.remove();
+        refreshHadesProposals();
+      };
+      row.appendChild(rejBtn);
+      ctrl.appendChild(row);
+    } else {
+      const chkLbl = document.createElement("label");
+      chkLbl.className = "chk";
+      chkLbl.style.color = "#fde68a";
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chkLbl.appendChild(chk);
+      chkLbl.appendChild(document.createTextNode(" I reviewed this exact payload and authorize running it in Docker."));
+      ctrl.appendChild(chkLbl);
+
+      let typedInput = null;
+      if (prop.requires_typed_host && prop.expected_host) {
+        const tl = document.createElement("label");
+        tl.textContent = `Type exact host to unlock (${prop.expected_host}):`;
+        typedInput = document.createElement("input");
+        typedInput.type = "text";
+        typedInput.autocomplete = "off";
+        typedInput.placeholder = prop.expected_host;
+        tl.appendChild(typedInput);
+        ctrl.appendChild(tl);
+      }
+
+      let jwtInput = null;
+      let authAInput = null;
+      let authBInput = null;
+      const tChecks = (prop.payload && prop.payload.targeted_checks) || [];
+      if (prop.runner === "web_check" && tChecks.includes("jwt_inspect")) {
+        const jl = document.createElement("label");
+        jl.textContent = "JWT token for jwt_inspect (not saved in proposal):";
+        jwtInput = document.createElement("input");
+        jwtInput.type = "password";
+        jwtInput.autocomplete = "off";
+        jwtInput.placeholder = "eyJ...";
+        jl.appendChild(jwtInput);
+        ctrl.appendChild(jl);
+      }
+      if (prop.runner === "web_check" && tChecks.includes("auth_diff")) {
+        const ar = document.createElement("div");
+        ar.className = "row";
+        authAInput = document.createElement("input");
+        authAInput.type = "password";
+        authAInput.autocomplete = "off";
+        authAInput.placeholder = "Header: value (User A)";
+        authBInput = document.createElement("input");
+        authBInput.type = "password";
+        authBInput.autocomplete = "off";
+        authBInput.placeholder = "Header: value (User B)";
+        ar.appendChild(authAInput);
+        ar.appendChild(authBInput);
+        ctrl.appendChild(ar);
+      }
+
+      const btnRow = document.createElement("div");
+      btnRow.className = "row";
+      btnRow.style.justifyContent = "space-between";
+      const errSpan = document.createElement("span");
+      errSpan.className = "muted";
+      errSpan.style.fontSize = "11.5px";
+
+      const btns = document.createElement("div");
+      btns.style.cssText = "display:flex;gap:7px;flex-wrap:wrap;";
+
+      const rejBtn = document.createElement("button");
+      rejBtn.type = "button";
+      rejBtn.textContent = "Reject";
+      rejBtn.onclick = async () => {
+        const r = await fetch(`/api/hades/proposals/${encodeURIComponent(prop.proposal_id)}/reject`, { method: "POST" });
+        if (r.ok) {
+          prop.status = "rejected";
+          card.querySelector(".prop-status-pill").textContent = "rejected";
+          ctrl.remove();
+          refreshHadesProposals();
+        }
+      };
+
+      const appBtn = document.createElement("button");
+      appBtn.type = "button";
+      appBtn.className = "primary";
+      appBtn.textContent = "Approve & Run";
+      appBtn.onclick = async () => {
+        appBtn.disabled = true;
+        rejBtn.disabled = true;
+        errSpan.textContent = "Executing in sandbox...";
+        try {
+          const body = {
+            approval_digest: prop.digest_sha256,
+            confirm_scope: chk.checked,
+            typed_host_confirm: typedInput ? typedInput.value.trim() : "",
+            raw_jwt: jwtInput ? jwtInput.value.trim() : null,
+            auth_header_a: authAInput ? authAInput.value.trim() : null,
+            auth_header_b: authBInput ? authBInput.value.trim() : null,
+          };
+          const r = await fetch(`/api/hades/proposals/${encodeURIComponent(prop.proposal_id)}/approve`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const d = await r.json().catch(() => ({ detail: r.statusText }));
+          if (!r.ok) {
+            errSpan.textContent = "Blocked: " + (d.detail || r.statusText);
+            appBtn.disabled = false;
+            rejBtn.disabled = false;
+            return;
+          }
+          if (jwtInput) jwtInput.value = "";
+          if (authAInput) authAInput.value = "";
+          if (authBInput) authBInput.value = "";
+          prop.status = d.status || "executed";
+          prop.run_id = d.run_id || null;
+          const sp = card.querySelector(".prop-status-pill");
+          if (sp) {
+            sp.textContent = prop.status;
+            sp.className = `pill ${prop.status === "executed" ? "ok" : "bad"} prop-status-pill`;
+          }
+          renderWsDetail(d);
+          if (inChat) {
+            ctrl.innerHTML = `<div class="muted">Executed <code>${esc(d.run_id)}</code> (exit=${esc(d.exit_code)}, ${esc(d.elapsed_s)}s) &mdash; see report card below.</div>`;
+            appendExecutionResultCard(d, prop);
+          } else {
+            $("hpRunId").value = d.run_id || "";
+            setHpStatus(`Executed ${d.run_id} (exit=${d.exit_code}, ${d.elapsed_s}s)`);
+          }
+          refreshWebRuns();
+          refreshHadesProposals();
+        } catch (e) {
+          errSpan.textContent = "Error: " + e.message;
+          appBtn.disabled = false;
+          rejBtn.disabled = false;
+        }
+      };
+
+      if (prop.runner === "custom_python" && inChat) {
+        const fixBtn = document.createElement("button");
+        fixBtn.type = "button";
+        fixBtn.textContent = "Refine w/ @hephaestus";
+        fixBtn.onclick = () => handoffToHephaestus(
+          prop.proposal_id,
+          JSON.stringify(prop.payload, null, 2),
+          `Review/improve HADES draft script for "${prop.title}".`,
+          prop.expected_host || prop.target_path || "",
+        );
+        btns.appendChild(fixBtn);
+      }
+
+      btns.appendChild(rejBtn);
+      btns.appendChild(appBtn);
+      btnRow.appendChild(errSpan);
+      btnRow.appendChild(btns);
+      ctrl.appendChild(btnRow);
+    }
+    card.appendChild(ctrl);
+  }
+  return card;
+}
+
+async function startHadesChatStream(promptText) {
+  const domain = $("hcDomain").value;
+  const targetUrl = $("hcTargetUrl").value.trim() || null;
+  const targetPath = $("hcTargetPath").value.trim() || $("hcArenaSelect").value || null;
+  const runId = $("hcRunId").value.trim() || null;
+  const timeoutS = Number($("hcTimeout").value) || 900;
+  const atts = [...state.attachments];
+
+  let extraCtx = "";
+  if (atts.length) {
+    extraCtx = atts.map(a => `--- Attached file: ${a.name} ---\n${a.content}`).join("\n\n").slice(0, 32000);
+  }
+
+  appendUserBubble(promptText, ["hades", `lab:${domain}`], atts);
+  $("prompt").value = "";
+  state.attachments = [];
+  renderAttChips();
+
+  const card = document.createElement("div");
+  card.className = "run-card";
+  card.innerHTML =
+    `<div class="run-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">` +
+    `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">` +
+    `<span class="pill orange">hades</span>` +
+    `<span class="pill blue">lab: ${esc(domain)}</span>` +
+    `<span class="pill">limit=${esc(timeoutS)}s</span>` +
+    (runId ? `<span class="pill">ctx=${esc(runId)}</span>` : "") +
+    `</div>` +
+    `<span class="run-status muted">starting...</span></div>` +
+    `<div class="hc-loop-slot"></div>` +
+    `<details class="console-wrap hc-think-wrap" style="display:none;"><summary>HADES reasoning (live)</summary><pre class="console hc-think"></pre></details>` +
+    `<details open class="console-wrap hc-out-wrap"><summary>HADES raw stream (live)</summary><pre class="console hc-out"></pre></details>` +
+    `<div class="hc-summary md" style="display:none;"></div>` +
+    `<div class="hc-delegate-slot"></div>` +
+    `<div class="hc-rejected-slot"></div>` +
+    `<div class="hc-inline-list"></div>`;
+  $("timeline").appendChild(card);
+  $("timeline").scrollTop = $("timeline").scrollHeight;
+
+  const statusEl = card.querySelector(".run-status");
+  const loopSlot = card.querySelector(".hc-loop-slot");
+  const thinkWrap = card.querySelector(".hc-think-wrap");
+  const thinkPre = card.querySelector(".hc-think");
+  const outWrap = card.querySelector(".hc-out-wrap");
+  const outPre = card.querySelector(".hc-out");
+  const sumEl = card.querySelector(".hc-summary");
+  const delSlot = card.querySelector(".hc-delegate-slot");
+  const rejSlot = card.querySelector(".hc-rejected-slot");
+  const propList = card.querySelector(".hc-inline-list");
+
+  let thinkChars = 0;
+  let outChars = 0;
+  let phase = "loading";
+  const tStart = performance.now();
+  const ticker = setInterval(() => {
+    const secs = ((performance.now() - tStart) / 1000).toFixed(1);
+    if (phase === "thinking") statusEl.textContent = `thinking... ${secs}s | r=${thinkChars} ch`;
+    else if (phase === "streaming") statusEl.textContent = `streaming... ${secs}s | r=${thinkChars} | out=${outChars} ch`;
+    else if (phase === "loading") statusEl.textContent = `loading hades... ${secs}s`;
+  }, 500);
+
+  setBusy(true);
+  state.abortCtrl = new AbortController();
+
+  try {
+    const payload = {
+      objective: promptText,
+      domain,
+      target_url: targetUrl,
+      target_path: targetPath,
+      run_id: runId,
+      context_text: extraCtx || null,
+      timeout_s: timeoutS,
+      unload_after: $("unloadAfter").checked,
+    };
+    const resp = await fetch("/api/hades/propose-stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: state.abortCtrl.signal,
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      phase = "done";
+      statusEl.textContent = "blocked";
+      propList.innerHTML = `<div class="pill bad">HTTP ${resp.status}: ${esc(err.detail || "failed")}</div>`;
+      return;
+    }
+
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const blocks = buf.split("\n\n");
+      buf = blocks.pop() || "";
+      for (const blk of blocks) {
+        let evName = "message";
+        const dataLines = [];
+        for (const ln of blk.split("\n")) {
+          if (ln.startsWith("event:")) evName = ln.slice(6).trim();
+          else if (ln.startsWith("data:")) dataLines.push(ln.slice(5).trim());
+        }
+        if (!dataLines.length) continue;
+        const data = JSON.parse(dataLines.join("\n"));
+
+        if (evName === "status") {
+          statusEl.textContent = data.message || statusEl.textContent;
+        } else if (evName === "reasoning") {
+          phase = "thinking";
+          thinkWrap.style.display = "";
+          thinkWrap.open = true;
+          const ch = data.chunk || "";
+          thinkChars += ch.length;
+          thinkPre.textContent += ch;
+          thinkPre.scrollTop = thinkPre.scrollHeight;
+          $("timeline").scrollTop = $("timeline").scrollHeight;
+        } else if (evName === "delta") {
+          phase = "streaming";
+          if (thinkWrap.open && outChars === 0) thinkWrap.open = false;
+          const ch = data.chunk || "";
+          outChars += ch.length;
+          outPre.textContent += ch;
+          outPre.scrollTop = outPre.scrollHeight;
+          $("timeline").scrollTop = $("timeline").scrollHeight;
+        } else if (evName === "loop_warning") {
+          loopSlot.innerHTML =
+            `<div class="hc-loop-warn"><strong>Possible loop in ${esc(data.channel)}:</strong> ` +
+            `${esc(data.reason)}. Click <strong>Stop</strong> if output looks stuck.` +
+            `<div class="muted" style="margin-top:3px;"><code>${esc(data.snippet || "")}</code></div></div>`;
+        } else if (evName === "proposals") {
+          phase = "done";
+          const ms = data.model_stats || {};
+          const acc = data.proposals || [];
+          const rej = data.rejected || [];
+          statusEl.textContent =
+            `done (${ms.total_wall_s ?? "?"}s | tok=${ms.completion_tokens ?? "?"} | ` +
+            `${ms.tok_per_s ?? "?"} t/s | +${acc.length} / -${rej.length})`;
+          thinkWrap.open = false;
+          if (data.ok) outWrap.open = false;
+          if (data.summary) {
+            sumEl.style.display = "";
+            sumEl.innerHTML = `<strong>HADES plan:</strong> ${esc(data.summary)}`;
+          }
+          if (data.delegate_to === "hephaestus") {
+            const db = document.createElement("div");
+            db.className = "hc-delegate";
+            db.innerHTML = `<div><strong>HADES suggests calling @hephaestus:</strong> ${esc(data.delegate_reason || "Custom script / code work recommended.")}</div>`;
+            const hb = document.createElement("button");
+            hb.type = "button";
+            hb.className = "primary";
+            hb.textContent = "Call @hephaestus";
+            hb.onclick = () => handoffToHephaestus(runId || "plan", data.raw_text_tail || "", data.delegate_reason || "", targetUrl || targetPath || "");
+            db.appendChild(hb);
+            delSlot.appendChild(db);
+          }
+          if (rej.length) {
+            rejSlot.innerHTML =
+              `<div class="ws-warn"><strong>Rejected by broker policy:</strong>` +
+              `<ul class="hp-warn-list">${rej.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+          }
+          if (!data.ok && data.raw_text_tail) {
+            const fb = document.createElement("div");
+            fb.className = "hc-delegate";
+            fb.innerHTML = `<div><strong>Could not parse JSON proposals.</strong> Raw stream stays open above for inspection.</div>`;
+            const hb = document.createElement("button");
+            hb.type = "button";
+            hb.textContent = "Send raw to @hephaestus";
+            hb.onclick = () => handoffToHephaestus(runId || "parse_err", data.raw_text_tail, "Fix/implement the test script discussed by HADES.", targetUrl || targetPath || "");
+            fb.appendChild(hb);
+            delSlot.appendChild(fb);
+          }
+          propList.innerHTML = "";
+          for (const prop of acc) {
+            propList.appendChild(buildInlineProposalCard(prop, { inChat: true }));
+          }
+          refreshHadesProposals();
+        } else if (evName === "error") {
+          phase = "done";
+          statusEl.textContent = "error";
+          propList.innerHTML += `<div class="pill bad">${esc(data.type)}: ${esc(data.message)}</div>`;
+        }
+      }
+    }
+  } catch (e) {
+    phase = "done";
+    if (e.name === "AbortError") {
+      statusEl.textContent = "stream stopped";
+    } else {
+      statusEl.textContent = "error";
+      propList.innerHTML += `<div class="pill bad">${esc(e.message)}</div>`;
+    }
+  } finally {
+    clearInterval(ticker);
+    state.abortCtrl = null;
+    setBusy(false);
+    refreshStatus();
+  }
+}
+
+$("hadesChatMode").onchange = syncHadesChatModeUi;
+$("hcArenaSelect").onchange = () => {
+  if ($("hcArenaSelect").value) $("hcTargetPath").value = $("hcArenaSelect").value;
+};
+
+</script>
+</body>
+</html>
