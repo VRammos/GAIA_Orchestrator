@@ -54,51 +54,58 @@ Queue security review plans across domains (such as `web_api`), attach optional 
 
 ## System Architecture
 
-Requests enter through either the **CLI REPL** or the **Web UI**, are classified by **GAIA** (`router.py` + `orchestrator.py`), and are sequenced through one or more specialist agents. Shared context lives in **ELEUTHIA** (SQLite + FTS) backed by **ARTEMIS** CPU embeddings, while untrusted execution and security checks run isolated through **HADES** and the **Action Broker**.
+Requests enter through the **CLI REPL** (`orchestrator.py`) or **Web UI** (`web_ui.py`), are classified by **GAIA** (`core/router.py` + `orchestrator.py`), and are routed to **any specialist in any order** (up to 3 explicit `@agent` tags, or chained pipelines). `HADES` is one peer specialist among the rest—not a mandatory final stage—and can run standalone, early in a chain, or via `APOLLO` delegation.
+
+All specialists share context through **ELEUTHIA** (SQLite + FTS) backed by **ARTEMIS** CPU-only embeddings (`memory_pkg/`). Isolated execution (`sandbox.py`, `web_sandbox.py`, `web_checks.py`) and approval-gated security checks (`action_broker.py`) live in `security/`.
 
 ```text
-+-------------------------------------------------------------------------+
-|                    USER REQUEST  (CLI REPL / Web UI)                    |
-+------------------------------------+------------------------------------+
-                                     |
-                                     v
-+-------------------------------------------------------------------------+
-|                 GAIA ROUTER  (router.py + orchestrator.py)              |
-|  - Classifies intent & sequences specialist agents (max 3 explicit)     |
-|  - RAG mode: off / fts / hybrid      Sandbox: off / auto / docker / sub |
-|  - APOLLO delegation loop via [CONSULT_SPECIALIST: ...] tags            |
-+-------+--------------------+--------------------+-----------------------+
-        |                    |                    |
-        v                    v                    v
-+---------------+    +---------------+    +---------------+    +----------+
-|   ELISABET    |    |  HEPHAESTUS   |    |    MINERVA    |    |  APOLLO  |
-| Spec Analyst  |    |   Code Gen    |    |  Code Review  |    |  Tutor   |
-+-------+-------+    +-------+-------+    +-------+-------+    +----+-----+
-        |                    |                    |                 |
-        +----------+---------+---------+----------+-----------------+
-                   |
-                   v
-+-------------------------------------------------------------------------+
-|           ELEUTHIA RAG (SQLite + FTS)  <------>  ARTEMIS                |
-|  - Persistent inter-agent memory & recall     - CPU-only embeddings     |
-|  - Per-engagement DB isolation support        - Verification retries    |
-+------------------------+------------------------+-----------------------+
-                         |                        |
-                         v                        v
-            +-------------------------+   +-----------------------+
-            |    HADES  (Security)    |   |  POSEIDON  (Storage)  |
-            |  - Audit & verification |   |  - Data handling      |
-            |  - Docker / subprocess  |   |                       |
-            |  - Approval-gated queue |   +-----------------------+
-            +------------+------------+
-                         |
-                         v
-            +-------------------------+
-            |      ACTION BROKER      |
-            |  - Secret / IaC checks  |
-            |  - File & APK inventory |
-            +-------------------------+
++-----------------------------------------------------------------------------+
+|                      USER REQUEST  (CLI REPL / Web UI)                      |
++--------------------------------------+--------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|               GAIA ROUTER  (core/router.py + orchestrator.py)               |
+|  - Classifies intent & sequences peers in any order (max 3 explicit)        |
+|  - RAG: off / fts / hybrid         Sandbox: off / auto / docker / sub       |
+|  - APOLLO delegation loop via [CONSULT_SPECIALIST: ...] tags                |
++------+-------------+-------------+-------------+-------------+--------------+
+       |             |             |             |             |
+       v             v             v             v             v
++----------+  +----------+  +----------+  +----------+  +----------+  +----------+
+| ELISABET |  |HEPHAESTUS|  | MINERVA  |  |  APOLLO  |  |  HADES   |  | POSEIDON |
+|  Specs   |  |   Code   |  |  Review  |  |  Tutor   |  |Sec/Audit |  | Storage  |
++----+-----+  +----+-----+  +----+-----+  +----+-----+  +----+-----+  +----+-----+
+     |             |             |             |             |             |
+     +-------------+-------------+------+------+-------------+-------------+
+                                        |
+                                        v
++-----------------------------------------------------------------------------+
+|             ELEUTHIA RAG (SQLite + FTS)  <------>  ARTEMIS (CPU)            |
+|  - Shared inter-agent cache & recall      - Offloaded CPU embeddings        |
+|  - Per-engagement DB isolation            - Retry / verification hooks      |
++--------------------------------------+--------------------------------------+
+                                       |
+                       +---------------+---------------+
+                       |                               |
+                       v                               v
+           +-----------------------+       +-----------------------+
+           |   SANDBOX / WEB LAB   |       |     ACTION BROKER     |
+           |  (security/sandbox*   |       | (security/action_     |
+           |   & web_checks.py)    |       |  broker.py)           |
+           +-----------------------+       +-----------------------+
 ```
+
+<img src="https://capsule-render.vercel.app/api?type=rect&color=0:EA580C,100:FB923C&height=3" width="100%" />
+
+## Why Multi-Agent on 16 GB RAM/VRAM
+
+Instead of trying to fit one giant generalist model into memory, Project GAIA trades single-model size for **specialist breadth under tight hardware budgets (16 GB RAM / VRAM)**:
+
+* **Focused specialists over one monolith:** Smaller, tuned models per domain (`specs`, `code`, `review`, `tutoring`, `security`, `storage`) cover more ground than a single compromised checkpoint.
+* **Sequential VRAM/RAM budgeting:** Models load on demand (with optional unload-after-turn, `q8_0` KV cache / `flashAttention` tuning on **Bionic**, and per-agent timeouts) so you don't pay the full fleet's memory cost at once.
+* **CPU-offloaded embeddings:** `ARTEMIS` runs on CPU so GPU/unified memory stays available for active generation.
+* **Cheaper re-checks via memory:** `ELEUTHIA` caches prior findings and handoffs so follow-up turns don't have to replay full context from scratch.
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:EA580C,100:FB923C&height=3" width="100%" />
 
@@ -123,7 +130,7 @@ Each agent has its own system prompt in `prompts/`, model assignment, sampling p
 ## Core Features
 
 ### Router-First Orchestration
-* **Flexible Routing (`router.py`, `orchestrator.py`):** Let `GAIA` auto-route or explicitly select up to 3 unique `@agent` chips in the Web UI or CLI.
+* **Flexible Routing (`core/router.py`, `orchestrator.py`):** Let `GAIA` auto-route or explicitly select up to 3 unique `@agent` chips in the Web UI or CLI.
 * **Single Source of Truth (`config.py`):** Per-agent model keys, temperatures, context settings, timeouts, and VRAM unload controls live in one place.
 * **Bilingual UX:** Works cleanly with prompts in **English** or **PT-BR**.
 
@@ -132,9 +139,9 @@ Each agent has its own system prompt in `prompts/`, model assignment, sampling p
 * **Three Recall Modes:** Toggle between `off`, `fts` (SQLite full-text search), and `hybrid` (FTS + CPU-only `ARTEMIS` semantic embeddings).
 
 ### Sandboxed Verification & `HADES Lab`
-* **Isolated Execution (`sandbox.py`, `web_sandbox.py`):** Runs agent-generated code inside a non-root Docker container (`USER 10001`) or an isolated subprocess sandbox, with configurable `ARTEMIS` retry limits and `HEPHAESTUS` repair loops.
+* **Isolated Execution (`security/sandbox.py`, `security/web_sandbox.py`):** Runs agent-generated code inside a non-root Docker container (`USER 10001`) or an isolated subprocess sandbox, with configurable `ARTEMIS` retry limits and `HEPHAESTUS` repair loops.
 * **Approval-Gated Security Planning:** `HADES` proposes structured next steps in the Multi-Domain Planner queue and waits for explicit user approval before executing any queued card.
-* **Action Broker (`action_broker.py`):** Provides built-in checks including secret scanning, IaC linting, YAML/JSON summaries, and APK/file inventory.
+* **Action Broker (`security/action_broker.py`):** Provides built-in checks including secret scanning, IaC linting, YAML/JSON summaries, and APK/file inventory.
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:EA580C,100:FB923C&height=3" width="100%" />
 
@@ -142,7 +149,7 @@ Each agent has its own system prompt in `prompts/`, model assignment, sampling p
 
 GAIA executes generated code and optional scoped web checks locally, so it is built around a **least-privilege, fail-closed** posture:
 
-1. **Environment-Based Auth:** API tokens are read from `LM_API_TOKEN` in `llm_client.py` and `web_ui.py` rather than hardcoded in source files. Local `.env` files, databases (`memory/`), logs (`logs/`), and run outputs (`sandbox_runs/`) are git-ignored.
+1. **Environment-Based Auth:** API tokens are read from `LM_API_TOKEN` in `core/llm_client.py` and `web_ui.py` rather than hardcoded in source files. Local `.env` files, databases (`memory/`), logs (`logs/`), and run outputs (`sandbox_runs/`) are git-ignored.
 2. **Non-Root Sandboxing:** `HADES` executes untrusted code inside a non-root Docker user (`USER 10001`) or a bounded subprocess sandbox with probe/payload size limits.
 3. **Human-in-the-Loop Execution:** Queued `HADES` test plans require explicit manual approval per card before execution.
 4. **Local-Only LLM Traffic:** All model inference runs against your local **Bionic** server on `http://localhost:1235`. Outbound HTTP requests only occur when you explicitly trigger a scoped web check against an authorized target.
@@ -155,6 +162,7 @@ GAIA executes generated code and optional scoped web checks locally, so it is bu
 
 | Layer | Technology |
 | :--- | :--- |
+| **Target Hardware** | 16 GB RAM / VRAM (sequential model loading + CPU embeddings) |
 | **Language** | Python 3.11+ |
 | **LLM Serving** | Bionic local API (`http://localhost:1235`) |
 | **HTTP Client** | `httpx` |
@@ -170,24 +178,34 @@ GAIA executes generated code and optional scoped web checks locally, so it is bu
 
 ```text
 GAIA_Orchestrator/
-├── config.py                  # Models & agent profiles (edit here)
-├── orchestrator.py            # Routing & orchestration core (CLI REPL)
-├── router.py                  # Request classification & explicit tag validation
-├── llm_client.py              # Bionic HTTP client (token via env var)
-├── eleuthia.py                # SQLite + FTS RAG memory layer
-├── eleuthia_index.py          # Memory indexing utilities
-├── artemis.py                 # CPU-only embedding model & recall
-├── sandbox.py                 # Subprocess / Docker sandboxing
-├── web_sandbox.py             # Scoped web-check sandbox
-├── action_broker.py           # Task broker + secret/IaC/inventory checks
-├── web_ui.py                  # FastAPI/uvicorn Web UI backend
-├── web_ui.html                # Web UI frontend (Chat, Sandbox, HADES Lab)
-├── prompts/                   # Per-agent system prompts
-├── docker/                    # Container definitions for sandboxing
-├── docs/screenshots/          # Web UI screenshots
-├── logs/                      # Session & audit logs (git-ignored)
-├── memory/                    # SQLite RAG databases (git-ignored)
-└── sandbox_runs/              # Sandbox output artifacts (git-ignored)
+├── config.py                      # Models & agent profiles (edit here)
+├── orchestrator.py                # Routing & orchestration core (CLI REPL)
+├── web_ui.py                      # FastAPI/uvicorn Web UI backend
+├── web_ui.html                    # Web UI frontend (Chat, Sandbox, HADES Lab)
+├── core/
+│   ├── __init__.py
+│   ├── llm_client.py              # Bionic HTTP client (token via env var)
+│   └── router.py                  # Request classification & explicit tag validation
+├── memory_pkg/
+│   ├── __init__.py
+│   ├── eleuthia.py                # SQLite + FTS RAG memory layer
+│   ├── eleuthia_index.py          # Memory indexing utilities
+│   └── artemis.py                 # CPU-only embedding model & recall
+├── security/
+│   ├── __init__.py
+│   ├── sandbox.py                 # Subprocess / Docker sandboxing
+│   ├── web_sandbox.py             # Scoped web-check sandbox
+│   ├── web_checks.py              # Scoped HTTP security checks
+│   └── action_broker.py           # Task broker + secret/IaC/inventory checks
+├── scripts/
+│   ├── smoke_test_live.py         # Live connectivity smoke test
+│   └── verify_artemis_offline.py  # Offline embedding verification check
+├── prompts/                       # Per-agent system prompts
+├── docker/                        # Container definitions for sandboxing
+├── docs/screenshots/              # Web UI screenshots
+├── logs/                          # Session & audit logs (git-ignored)
+├── memory/                        # SQLite RAG databases (git-ignored)
+└── sandbox_runs/                  # Sandbox output artifacts (git-ignored)
 ```
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:EA580C,100:FB923C&height=3" width="100%" />
@@ -196,6 +214,7 @@ GAIA_Orchestrator/
 
 ### Prerequisites
 * **Python 3.11+**
+* **16 GB RAM / VRAM recommended target** (with sequential model loading on **Bionic**)
 * **Bionic** running its local API server on `http://localhost:1235`
 * **Optional:** Docker Desktop for containerized `HADES` sandboxing
 * Environment variable `LM_API_TOKEN` if your local server requires authentication
@@ -239,7 +258,7 @@ python web_ui.py
 ### 5. Sanity-Check Connectivity
 
 ```bash
-python smoke_test_live.py
+python scripts/smoke_test_live.py
 ```
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=0:EA580C,100:FB923C&height=3" width="100%" />
