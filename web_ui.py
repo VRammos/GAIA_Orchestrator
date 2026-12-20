@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager, redirect_stdout
@@ -23,17 +23,17 @@ import httpx
 from pydantic import BaseModel, Field
 import uvicorn
 
-import artemis
+from memory_pkg import artemis
 import config
-import eleuthia
-from llm_client import LMStudioClient
+from memory_pkg import eleuthia
+from core.llm_client import LMStudioClient
 import orchestrator
-import router
-import sandbox
+from core import router
+from security import sandbox
 import hmac
-import action_broker
-import web_checks
-import web_sandbox
+from security import action_broker
+from security import web_checks
+from security import web_sandbox
 
 ROOT = Path(__file__).resolve().parent
 HTML_PATH = ROOT / "web_ui.html"

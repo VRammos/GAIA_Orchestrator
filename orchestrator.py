@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass, replace
@@ -17,12 +17,12 @@ from typing import Any, Literal
 import httpx
 
 from config import AGENTS, MODELS, load_prompt, validate_prompts
-from llm_client import LMStudioClient
-import eleuthia
-import artemis
-import eleuthia_index
-import router
-import sandbox
+from core.llm_client import LMStudioClient
+from memory_pkg import eleuthia
+from memory_pkg import artemis
+from memory_pkg import eleuthia_index
+from core import router
+from security import sandbox
 
 SandboxMode = Literal["off", "auto", "docker", "subprocess"]
 RagMode = Literal["off", "fts", "hybrid"]
